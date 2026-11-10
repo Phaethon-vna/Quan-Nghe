@@ -77,7 +77,9 @@ export default function DashboardPage() {
           <p className="mt-1 text-[15px] text-muted">
             {!data ? "Đang tải dữ liệu…"
               : worst ? <>Khách chê <b className="font-medium text-ink">{ASPECT_LABEL[worst.aspect] ?? worst.aspect}</b> nhiều nhất: {pct0(negRate(worst))} lượt nhắc là tiêu cực.</>
-              : "Chưa có khía cạnh nào bị chê."}
+              : data.aspects.some((a) => a.negative > 0)
+                ? `Có lời chê, nhưng chưa khía cạnh nào đủ ${MIN_MENTIONS} lượt nhắc để so sánh.`
+                : "Chưa có khía cạnh nào bị chê."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -186,7 +188,7 @@ function TodoCard({ anomalies, data }: { anomalies: Anomalies; data: Summary }) 
           {items.map((it) => (
             <li key={it.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-rule px-4 py-2.5 first:border-t-0 sm:flex-nowrap">
               <span className={`w-[84px] shrink-0 rounded-full px-2 py-px text-center text-xs font-medium ${it.pill}`}>{it.kind}</span>
-              <p className="min-w-0 flex-1">{it.text}</p>
+              <p className="min-w-0 flex-1 basis-48">{it.text}</p>
               <Link href={it.href} className="btn ml-auto shrink-0">{it.action}</Link>
             </li>
           ))}

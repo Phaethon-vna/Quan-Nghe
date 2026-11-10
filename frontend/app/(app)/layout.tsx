@@ -127,13 +127,14 @@ const SUB_LINK = "flex h-8 items-center gap-2.5 rounded-sm px-2.5 text-[13px] te
 // 7 ngày qua của quán đang xem: nhìn được tình hình ở mọi trang, bấm vào mở đúng danh sách
 function WeekStats({ storeId }: { storeId: number }) {
   const [data, setData] = useState<Summary | null>(null);
+  const pathname = usePathname(); // tải lại khi chuyển trang: vừa nhập file hay ẩn review xong thì số đã khớp
   useEffect(() => {
     let alive = true;
     const load = () => api<Summary>(`/stores/${storeId}/dashboard?days=7&brief=true`).then((d) => alive && setData(d), () => {});
     load();
     const t = setInterval(load, 5 * 60_000);
     return () => { alive = false; clearInterval(t); };
-  }, [storeId]);
+  }, [storeId, pathname]);
   if (!data) return null;
   const from = `date_from=${data.since}&hidden=false`;
   return (

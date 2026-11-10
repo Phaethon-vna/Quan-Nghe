@@ -47,10 +47,11 @@ def test_csv_import_dedup_and_filters(client):
     csv = ("content,rating,external_id,created_at\n"
            "Đồ ăn rất ngon,5,g1,2026-10-01\n"
            "Nhân viên thô lỗ,1,g2,2026-10-05\n"
-           "x,3,g3,2026-10-05\n").encode()
+           "x,3,g3,2026-10-05\n"
+           ",3,g4,2026-10-05\n").encode()  # nội dung trống: bỏ qua, không lưu thành "nan"
     url = f"/stores/{store['id']}/reviews/import"
-    assert client.post(url, files={"file": ("r.csv", csv)}, headers=h).json() == {"imported": 2, "skipped": 1}
-    assert client.post(url, files={"file": ("r.csv", csv)}, headers=h).json() == {"imported": 0, "skipped": 3}
+    assert client.post(url, files={"file": ("r.csv", csv)}, headers=h).json() == {"imported": 2, "skipped": 2}
+    assert client.post(url, files={"file": ("r.csv", csv)}, headers=h).json() == {"imported": 0, "skipped": 4}
 
     base = f"/stores/{store['id']}/reviews"
     assert len(client.get(base, params={"sentiment": "negative"}, headers=h).json()) == 1

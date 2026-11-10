@@ -146,7 +146,7 @@ async def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store 
         Review.store_id == store.id, Review.external_id.is_not(None))).all())
     reviews, skipped = [], 0
     for row in df.to_dict("records"):
-        content = str(row.get("content") or "").strip()[:2000]
+        content = str(_clean(row.get("content")) or "").strip()[:2000]  # ô trống pandas đọc thành NaN, str ra "nan"
         ext = _clean(row.get("external_id"))
         ext = str(ext) if ext is not None else None
         if len(content) < 2 or (ext and ext in existing):

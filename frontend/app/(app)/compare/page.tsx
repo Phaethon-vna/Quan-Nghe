@@ -98,9 +98,10 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
       const s = ranked[p.dataIndex];
       return `<b>${esc(s.name)}</b><br/>Tiêu cực ${formatNum(pctOf(s) ?? 0)}% trên ${s.mentions} đánh giá`;
     } },
-    xAxis: { type: "value", max: 100, splitLine: GRID_LINE, axisLabel: { ...AXIS_TEXT, formatter: "{value}%" } },
+    // không in số trên trục: mỗi thanh đã có số, và trên điện thoại các mốc % chồng lên nhau
+    xAxis: { type: "value", max: 100, splitLine: GRID_LINE, axisLabel: { show: false } },
     yAxis: { type: "category", inverse: true, data: ranked.map((s) => s.name), axisTick: { show: false }, axisLine: { show: false },
-      axisLabel: { ...AXIS_TEXT, color: "#131416", fontSize: 13, width: 140, overflow: "truncate" } },
+      axisLabel: { ...AXIS_TEXT, color: "#131416", fontSize: 13, width: 120, overflow: "truncate" } },
     series: [{
       type: "bar", barWidth: 14, data: ranked.map((s) => ({
         value: pctOf(s),
@@ -118,7 +119,7 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
     legend: { bottom: 0, itemWidth: 12, itemHeight: 8, textStyle: AXIS_TEXT, type: "scroll" },
     tooltip: { ...TOOLTIP, trigger: "item" },
     radar: {
-      radius: "64%", center: ["50%", "46%"], splitNumber: 4,
+      radius: "50%", center: ["50%", "46%"], splitNumber: 4, // chừa chỗ cho tên khía cạnh hai bên trên màn hẹp
       indicator: aspects.map((a) => ({ name: ASPECT_LABEL[a], max: 100 })),
       axisName: { color: "#131416", fontSize: 12 },
       splitLine: { lineStyle: { color: "#e6e4df" } }, splitArea: { show: false }, axisLine: { lineStyle: { color: "#e6e4df" } },
@@ -147,7 +148,7 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
         }).join("<br/>");
       },
     },
-    xAxis: { type: "category", data: aspects.map((a) => ASPECT_LABEL[a]), axisTick: { show: false }, axisLine: { lineStyle: { color: "#e6e4df" } }, axisLabel: { ...AXIS_TEXT, color: "#131416" } },
+    xAxis: { type: "category", data: aspects.map((a) => ASPECT_LABEL[a]), axisTick: { show: false }, axisLine: { lineStyle: { color: "#e6e4df" } }, axisLabel: { ...AXIS_TEXT, color: "#131416", interval: 0, width: 56, overflow: "break" } }, // đủ 6 tên, màn hẹp thì xuống dòng
     yAxis: { type: "value", max: 100, splitLine: GRID_LINE, axisLabel: { ...AXIS_TEXT, formatter: "{value}%" } },
     series: data.stores.map((s, i) => ({
       name: s.name, type: "bar", barMaxWidth: 18, barGap: "15%",

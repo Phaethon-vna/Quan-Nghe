@@ -126,10 +126,13 @@ function Reviews() {
         {select("status", "Xử lý", { open: "Chưa xong", todo: "Chưa xử lý", doing: "Đang xử lý", done: "Đã xử lý" })}
         {select("spam", "Spam", { true: "Nghi spam", false: "Không nghi spam" })}
         {select("hidden", "Thống kê", { false: "Đang tính", true: "Đã ẩn" })}
-        <label htmlFor="date_from" className="text-sm text-muted">Từ</label>
-        <input id="date_from" type="date" className="control" value={params.get("date_from") ?? ""} onChange={(e) => setFilter("date_from", e.target.value)} />
-        <label htmlFor="date_to" className="text-sm text-muted">đến</label>
-        <input id="date_to" type="date" className="control" value={params.get("date_to") ?? ""} onChange={(e) => setFilter("date_to", e.target.value)} />
+        {/* khoảng ngày xuống hàng cùng nhau, chữ "Từ" không bị bỏ lại cuối hàng trên */}
+        <span className="flex w-full items-center gap-2 sm:w-auto">
+          <label htmlFor="date_from" className="text-sm text-muted">Từ</label>
+          <input id="date_from" type="date" className="control min-w-0 flex-1 sm:flex-none" value={params.get("date_from") ?? ""} onChange={(e) => setFilter("date_from", e.target.value)} />
+          <label htmlFor="date_to" className="text-sm text-muted">đến</label>
+          <input id="date_to" type="date" className="control min-w-0 flex-1 sm:flex-none" value={params.get("date_to") ?? ""} onChange={(e) => setFilter("date_to", e.target.value)} />
+        </span>
         {FILTERS.some((f) => params.get(f)) && (
           <button className="cursor-pointer px-2 text-sm font-medium text-accent hover:underline"
             onClick={() => router.replace(sentiment ? `${pathname}?sentiment=${sentiment}` : pathname)}>
