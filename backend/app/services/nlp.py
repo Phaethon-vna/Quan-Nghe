@@ -92,9 +92,16 @@ CUES = {
     ],
 }
 # từ cho biết câu nói về quán dù không nhắc khía cạnh nào ("quán này được", "lần sau quay lại")
-GENERAL = ["quán", "nhà hàng", "tiệm", "chỗ này", "quay lại", "ghé", "lần sau", "trải nghiệm", "review"]
+GENERAL = ["quán", "nhà hàng", "tiệm", "chỗ này", "quay lại", "ghé", "lần sau", "trải nghiệm", "review",
+           "chất lượng", "thanh toán", "chuyển khoản", "phụ thu", "bữa sáng", "bữa trưa", "bữa tối", "bữa ăn",
+           "giới thiệu cho bạn bè", "bàn ăn", "ly nước", "bãi xe", "gửi xe", "gọi món", "gọi mãi", "ruồi", "gián"]
 _CUE_RE = {a: _pattern(set(kw)) for a, kw in CUES.items()}
 _GENERAL_RE = _pattern(GENERAL)
+_STARS_RE = re.compile(r"\b\d\s*sao\b")  # "cho 5 sao"
+# câu chỉ có lời khen chê ("Tệ", "Khá ổn", "Không có gì để chê"): khách gửi qua form của quán thì là nói về quán.
+# Có thêm bất kỳ chủ đề nào khác ("Phim này hay tuyệt vời", "Hôm nay trời đẹp quá") thì không.
+_VERDICT_WORDS = ({w for phrase in POSITIVE + NEGATIVE for w in phrase.split()} | NEGATIONS | FILLERS
+                  | set("khá cũng thôi ừ thì tạm tàm áp gì để chê khen bằng đúng là khỏi vậy nói chung".split()))
 
 
 _MONEY_RE = re.compile(r"\d+\s*(?:k|đ|vnd|vnđ|nghìn|ngàn|tr|triệu)(?!\w)")  # "25k", "279 k", "40 nghìn"
@@ -111,7 +118,10 @@ def about_store(text: str) -> bool:
     Không dùng CUES: các từ rộng như "đẹp", "nhanh" làm "Hôm nay trời đẹp quá" thành chuyện của quán.
     Kết quả phân tích còn khía cạnh sau lọc thì cũng là nói về quán (xem routers/public.py)."""
     norm = normalize(text)
-    return bool(_GENERAL_RE.search(norm)) or any(r.search(norm) for r in _ASPECT_RE.values())
+    words = re.findall(r"\w+", norm)
+    bare_verdict = 0 < len(words) <= 6 and all(w in _VERDICT_WORDS for w in words)
+    return (bare_verdict or bool(_GENERAL_RE.search(norm) or _STARS_RE.search(norm))
+            or any(r.search(norm) for r in _ASPECT_RE.values()))
 
 
 def normalize(text: str) -> str:

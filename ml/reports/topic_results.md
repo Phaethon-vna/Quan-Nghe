@@ -14,10 +14,12 @@ Số khía cạnh bị lọc bỏ: 33 / 1647.
 
 ## 2. Câu về quán chưa có nhãn
 
+Mọi câu ở đây đều nói về quán, nên "bị coi là không nói về quán" là nhận nhầm. Từ bổ sung cho `about_store` (GENERAL, câu chỉ có lời khen chê) được chọn khi xem các câu short_test bị nhận nhầm, nên số của short_test lạc quan; real_test không dùng để chọn từ, là con số đáng tin hơn.
+
 | Tập | Số câu | Câu bị lọc mất ít nhất 1 khía cạnh | Câu bị coi là không nói về quán |
 |---|---:|---:|---:|
-| short_test | 150 | 28 | 23 |
-| real_test | 52 | 11 | 12 |
+| short_test | 150 | 28 | 2 |
+| real_test | 52 | 11 | 11 |
 
 Ví dụ câu short_test bị lọc (để bổ sung từ vào `CUES` nếu là lọc nhầm):
 

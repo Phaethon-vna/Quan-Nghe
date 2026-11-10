@@ -36,3 +36,8 @@ def test_topic_filter_drops_off_topic_aspects():
     assert on_topic_aspects("Hột vịt lộn 12k một trứng", {"price": "neutral"}) == {"price": "neutral"}  # số tiền là dấu hiệu giá
     assert on_topic_aspects("giá hơi cao", {"price": "negative"}) == {"price": "negative"}  # dấu tổ hợp (NFD)
     assert about_store("Lần sau sẽ quay lại")
+    # câu chỉ có lời khen chê gửi qua form của quán là nói về quán; thêm chủ đề khác thì không
+    for text in ["Tệ", "Khá ổn", "Không có gì để chê", "Thôi khỏi", "Cho 5 sao", "Thanh toán chuyển khoản tiện lợi"]:
+        assert about_store(text), text
+    for text in ["Phim này hay tuyệt vời", "Hôm nay trời đẹp quá", "Kỳ thi khó quá", "Sao hôm nay mưa"]:
+        assert not about_store(text), text

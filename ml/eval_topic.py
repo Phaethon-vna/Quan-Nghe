@@ -59,7 +59,11 @@ def main():
     lines += [f"Số khía cạnh bị lọc bỏ: {dropped} / {sum(len(b) for b in raw)}.", ""]
 
     # 2. câu thật về quán, chưa có nhãn
-    lines += ["## 2. Câu về quán chưa có nhãn", "", "| Tập | Số câu | Câu bị lọc mất ít nhất 1 khía cạnh | Câu bị coi là không nói về quán |", "|---|---:|---:|---:|"]
+    lines += ["## 2. Câu về quán chưa có nhãn", "",
+              "Mọi câu ở đây đều nói về quán, nên \"bị coi là không nói về quán\" là nhận nhầm. Từ bổ sung cho `about_store` "
+              "(GENERAL, câu chỉ có lời khen chê) được chọn khi xem các câu short_test bị nhận nhầm, nên số của short_test lạc quan; "
+              "real_test không dùng để chọn từ, là con số đáng tin hơn.", "",
+              "| Tập | Số câu | Câu bị lọc mất ít nhất 1 khía cạnh | Câu bị coi là không nói về quán |", "|---|---:|---:|---:|"]
     examples = []
     for name in ("short_test", "real_test"):
         texts = read_csv(name)
