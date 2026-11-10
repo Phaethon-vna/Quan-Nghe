@@ -21,6 +21,7 @@ Tạo sẵn tài khoản và dữ liệu demo (`demo@example.test` / `demo12345`
 ```bash
 docker compose exec backend python seed.py
 ```
+Dữ liệu demo là 3 chi nhánh "Phở Ngon" (khoảng 800 review trong 130 ngày), mỗi quán dựng sẵn một tình huống: Quận 1 có mốc cải thiện đã có kết luận và lời chê dồn vào giờ trưa, Thủ Đức đang có cảnh báo món ăn và 3 góp ý nghi spam, Bình Thạnh ít review. Các mốc thời gian tính từ ngày chạy, nên **chạy lại `seed.py --reset` vào sáng ngày demo** để cảnh báo "5 ngày gần đây" còn đúng. `--reset` chỉ xóa 3 quán mẫu, không đụng quán khác.
 Cập nhật code mới: `git pull` rồi chạy lại `docker compose up -d --build` (chỉ build lại phần đã đổi, dữ liệu giữ nguyên). Tắt: `docker compose down`. Xem log backend: `docker compose logs -f backend`.
 
 Chạy trong Docker, PhoBERT và Qwen dùng CPU nên chậm hơn chạy trực tiếp trên máy có GPU.
@@ -38,7 +39,7 @@ cd backend && python -m venv .venv && .venv/Scripts/python -m pip install -r req
 ```bash
 .venv/Scripts/python -m uvicorn app.main:app --reload
 ```
-`seed.py` tạo 300 review mẫu và tài khoản demo (email và mật khẩu ghi ở đầu file `backend/seed.py`).
+`seed.py` tạo tài khoản demo và 3 quán mẫu (xem đầu file `backend/seed.py`; `--reset` để tạo lại).
 
 **2. Frontend** (mở thêm một cửa sổ Git Bash):
 ```bash
@@ -56,7 +57,7 @@ backend/.venv/Scripts/python -m pip install torch==2.5.1 --index-url https://dow
 ```bash
 NLP_MODEL_DIR=../ml/models/absa .venv/Scripts/python -m uvicorn app.main:app --reload
 ```
-Nếu `seed.py` đã chạy trước khi bật PhoBERT, xóa `backend/dev.db` rồi chạy lại `seed.py` (cũng đặt `NLP_MODEL_DIR`) để review mẫu được phân tích bằng PhoBERT.
+Nếu `seed.py` đã chạy trước khi bật PhoBERT, chạy lại `seed.py --reset` (cũng đặt `NLP_MODEL_DIR`) để review mẫu được phân tích bằng PhoBERT.
 
 ## Train model (dùng venv của backend)
 ```bash
@@ -115,7 +116,7 @@ python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt
 .venv/Scripts/python -m uvicorn app.main:app --reload
 ```
-Dữ liệu demo (300 review, tài khoản ghi trong `seed.py`): `.venv/Scripts/python seed.py`
+Dữ liệu demo (3 quán mẫu, tài khoản ghi trong `seed.py`): `.venv/Scripts/python seed.py` (thêm `--reset` để tạo lại)
 
 Không đặt `DATABASE_URL` thì dùng SQLite (`backend/dev.db`).
 

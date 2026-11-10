@@ -55,7 +55,7 @@ def is_near_duplicate(a: str, b: str) -> bool:
     # câu ngắn ("Giá hợp lý", "Dễ tìm") nhiều khách thật viết y hệt nhau, không tính trùng
     if min(len(wa), len(wb)) < DUPLICATE_MIN_WORDS:
         return False
-    a, b = " ".join(wa), " ".join(wb)
+    a, b = sorted((" ".join(wa), " ".join(wb)))  # ratio() của SequenceMatcher phụ thuộc thứ tự: cố định để d(a, b) == d(b, a)
     if a == b:
         return True
     m = SequenceMatcher(None, a, b)

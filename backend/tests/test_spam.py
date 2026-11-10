@@ -16,6 +16,10 @@ def test_near_duplicate():
     assert is_near_duplicate("Quán ăn ngon nhất quận, ai cũng nên thử", "Quán ăn ngon nhất quận, ai cũng nên thử nha")
     assert not is_near_duplicate("Nhân viên thái độ khó chịu.", "Nhân viên thái độ khó chịu.")  # câu ngắn trùng nhau là chuyện thường
     assert not is_near_duplicate("Phục vụ chậm, đợi lâu quá", "Phở ngon, nước dùng đậm đà")
+    # không phụ thuộc review nào đến trước (SequenceMatcher.ratio() đổi theo thứ tự hai câu)
+    a = "Trưa nay đi với bạn, thịt bò mềm, nước uống ngon, nhân viên thân thiện."
+    b = "Trưa nay đi cùng gia đình, thịt bò mềm, nước uống ngon, nhân viên thân thiện."
+    assert is_near_duplicate(a, b) == is_near_duplicate(b, a)
 
 
 def test_rating_mismatch():
