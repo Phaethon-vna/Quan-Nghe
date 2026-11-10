@@ -91,7 +91,8 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
         prev_rated = [r.rating for r in prev if r.rating]
         previous = {"total": len(prev), "analyzed": sum(1 for r in prev if r.analysis),
                     "sentiment": row(Counter(r.analysis.sentiment for r in prev if r.analysis)),
-                    "avg_rating": round(sum(prev_rated) / len(prev_rated), 2) if prev_rated else None}
+                    "avg_rating": round(sum(prev_rated) / len(prev_rated), 2) if prev_rated else None,
+                    "rating_dist": [prev_rated.count(n) for n in range(1, 6)]}  # để frontend biết chênh điểm sao có rõ không
     aspect_rows = [{"aspect": a, **row(c), "total": sum(c.values()), "latest_negative": latest_negative.get(a)}
                    for a, c in aspects.items()]
     return {

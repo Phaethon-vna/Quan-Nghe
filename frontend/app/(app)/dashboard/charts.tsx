@@ -5,6 +5,7 @@
 import { AXIS_TEXT, EChart, GRID_LINE, TOOLTIP, type EOption } from "@/components/echart";
 import type { Action, AspectRow, Summary } from "@/lib/api";
 import { ACCENT, ASPECT_LABEL, formatDate, formatNum, formatPct, SENTIMENT_COLOR, SENTIMENT_LABEL, SOURCE_COLOR, SOURCE_LABEL, STAR_COLOR } from "@/lib/labels";
+import { meansDiffer, propsDiffer, wilson } from "@/lib/stats";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { actionNumbers } from "./followup";
@@ -16,14 +17,15 @@ const ORDER = ["negative", "neutral", "positive"] as const; // chê | trung lậ
 
 /* ---------- 1. Chỉ số chính, có so với kỳ trước ---------- */
 
-// mũi tên và màu theo tốt/xấu: tỉ lệ tiêu cực tăng là xấu (đỏ), tỉ lệ tích cực tăng là tốt (xanh lá)
-function Delta({ diff, unit, digits = 1, good }: { diff: number | null; unit: string; digits?: number; good?: "up" | "down" }) {
+// mũi tên và màu theo tốt/xấu: tỉ lệ tiêu cực tăng là xấu (đỏ), tỉ lệ tích cực tăng là tốt (xanh lá).
+// sure=false: chênh lệch nhỏ so với số đánh giá, có thể chỉ do ngẫu nhiên: vẫn ghi số nhưng để xám, không gợi ý tốt/xấu
+function Delta({ diff, unit, digits = 1, good, sure = true }: { diff: number | null; unit: string; digits?: number; good?: "up" | "down"; sure?: boolean }) {
   if (diff === null) return null;
   const flat = Math.abs(diff) < 10 ** -digits / 2;
   const better = good && !flat && (diff > 0) === (good === "up");
-  const color = flat || !good ? "text-muted" : better ? "text-positive" : "text-negative";
+  const color = flat || !good || !sure ? "text-muted" : better ? "text-positive" : "text-negative";
   return (
-    <span className={`num font-medium ${color}`}>
+    <span className={`num font-medium ${color}`} title={!flat && good && !sure ? "Chênh lệch có thể chỉ do ngẫu nhiên (ít đánh giá)" : undefined}>
       {flat ? "không đổi" : `${diff > 0 ? "▲" : "▼"} ${formatNum(Math.abs(diff), digits)}${unit}`}
     </span>
   );
@@ -40,11 +42,14 @@ export function Kpis({ data, rangeLabel }: { data: Summary; rangeLabel: string }
       delta: p ? <Delta diff={data.total - p.total} unit="" digits={0} /> : null,
       note: pending ? `${pending} đang chờ phân tích` : null,
     },
-    { label: "Tích cực", value: formatPct(s.positive, data.analyzed), delta: prevOk ? <Delta diff={pct1(s.positive, data.analyzed) - pct1(p.sentiment.positive, p.analyzed)} unit=" điểm" good="up" /> : null, note: `${s.positive} đánh giá` },
-    { label: "Tiêu cực", value: formatPct(s.negative, data.analyzed), delta: prevOk ? <Delta diff={pct1(s.negative, data.analyzed) - pct1(p.sentiment.negative, p.analyzed)} unit=" điểm" good="down" /> : null, note: `${s.negative} đánh giá` },
+    { label: "Tích cực", value: formatPct(s.positive, data.analyzed), delta: prevOk ? <Delta diff={pct1(s.positive, data.analyzed) - pct1(p.sentiment.positive, p.analyzed)} unit=" điểm" good="up"
+      sure={propsDiffer(s.positive, data.analyzed, p.sentiment.positive, p.analyzed)} /> : null, note: `${s.positive} đánh giá` },
+    { label: "Tiêu cực", value: formatPct(s.negative, data.analyzed), delta: prevOk ? <Delta diff={pct1(s.negative, data.analyzed) - pct1(p.sentiment.negative, p.analyzed)} unit=" điểm" good="down"
+      sure={propsDiffer(s.negative, data.analyzed, p.sentiment.negative, p.analyzed)} /> : null, note: `${s.negative} đánh giá` },
     {
       label: "Điểm sao trung bình", value: data.avg_rating === null ? "—" : formatNum(data.avg_rating, 2), unit: data.avg_rating === null ? "" : "/5",
-      delta: p && data.avg_rating !== null && p.avg_rating !== null ? <Delta diff={data.avg_rating - p.avg_rating} unit="" digits={2} good="up" /> : null,
+      delta: p && data.avg_rating !== null && p.avg_rating !== null
+        ? <Delta diff={data.avg_rating - p.avg_rating} unit="" digits={2} good="up" sure={meansDiffer(data.rating_dist, p.rating_dist)} /> : null,
       note: `từ ${data.rated} lượt chấm`,
     },
   ];
@@ -59,7 +64,7 @@ export function Kpis({ data, rangeLabel }: { data: Summary; rangeLabel: string }
           </div>
         ))}
       </div>
-      {p && <p className="mt-1.5 text-xs text-muted">▲▼: so với {rangeLabel.toLowerCase()} liền trước ({p.total} đánh giá). Xanh lá là tốt lên, đỏ là xấu đi.</p>}
+      {p && <p className="mt-1.5 text-xs text-muted">▲▼: so với {rangeLabel.toLowerCase()} liền trước ({p.total} đánh giá). Xanh lá là tốt lên, đỏ là xấu đi; xám là chênh lệch có thể chỉ do ngẫu nhiên.</p>}
     </section>
   );
 }
@@ -148,8 +153,10 @@ export function AspectChart({ aspects, since }: { aspects: AspectRow[]; since: s
         formatter: (ps: { dataIndex: number }[]) => {
           const a = aspects[ps[0].dataIndex];
           const q = a.latest_negative ? `<div style="margin-top:6px;max-width:280px;white-space:normal;font-style:italic;color:#5d5f60">“${esc(a.latest_negative.content.slice(0, 140))}”</div>` : "";
+          // khoảng tin cậy 95%: với ít lượt nhắc, tỉ lệ thật có thể khác xa con số đang thấy
+          const [lo, hi] = wilson(a.negative, a.total).map((x) => Math.round(x * 100));
           return `<b>${ASPECT_LABEL[a.aspect] ?? a.aspect}</b> · ${a.total} lượt nhắc<br/>`
-            + `<span style="color:${C.negative}">●</span> Chê ${a.negative} (${Math.round(p(a, "negative"))}%)<br/>`
+            + `<span style="color:${C.negative}">●</span> Chê ${a.negative} (${Math.round(p(a, "negative"))}%, khoảng ${lo}–${hi}%)<br/>`
             + `<span style="color:#9a9c9f">●</span> Trung lập ${a.neutral}<br/>`
             + `<span style="color:${C.positive}">●</span> Khen ${a.positive} (${Math.round(p(a, "positive"))}%)${q}`;
         },

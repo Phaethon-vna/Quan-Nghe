@@ -4,6 +4,7 @@ import { AXIS_TEXT, EChart, GRID_LINE, TOOLTIP, type EOption } from "@/component
 import { useStores } from "@/components/store-context";
 import { api, type Compare } from "@/lib/api";
 import { ASPECT_LABEL, formatNum, SENTIMENT_COLOR, SERIES } from "@/lib/labels";
+import { wilson } from "@/lib/stats";
 import { useEffect, useMemo, useState } from "react";
 
 const MIN_MENTIONS = 3; // ít lượt nhắc quá thì tỉ lệ không đáng tin, không tô đỏ
@@ -24,7 +25,7 @@ export default function ComparePage() {
   // chỉ những khía cạnh có dữ liệu ở ít nhất một chi nhánh, theo thứ tự cố định
   const aspects = Object.keys(ASPECT_LABEL).filter((a) => data.overall.aspects[a]?.mentions);
   const worse = (r: Rate | undefined, base: Rate | undefined) =>
-    !!r && r.negative_rate !== null && base?.negative_rate != null && r.mentions >= MIN_MENTIONS && r.negative_rate > base.negative_rate;
+    !!r && base?.negative_rate != null && r.mentions >= MIN_MENTIONS && surelyWorse(r, base.negative_rate);
 
   const cell = (r: Rate | undefined, base: Rate | undefined) =>
     !r?.mentions ? (
@@ -40,7 +41,7 @@ export default function ComparePage() {
     <div>
       <h1 className="title">So sánh chi nhánh</h1>
       <p className="mt-1 text-[15px] text-muted">
-        Tỉ lệ đánh giá tiêu cực {data.days} ngày qua. Chữ đỏ đậm: tệ hơn mức chung của mọi chi nhánh (từ {MIN_MENTIONS} lượt nhắc trở lên).
+        Tỉ lệ đánh giá tiêu cực {data.days} ngày qua. Chữ đỏ đậm: chắc chắn tệ hơn mức chung của mọi chi nhánh (cả khoảng tin cậy 95% nằm trên mức chung, từ {MIN_MENTIONS} lượt nhắc trở lên).
       </p>
 
       <CompareCharts data={data} aspects={aspects} />
@@ -84,6 +85,10 @@ export default function ComparePage() {
 }
 
 const pctOf = (r: Rate | undefined) => (r?.negative_rate == null ? null : Math.round(r.negative_rate * 1000) / 10);
+const ci = (r: Rate) => wilson(Math.round((r.negative_rate ?? 0) * r.mentions), r.mentions); // khoảng tin cậy 95% của tỉ lệ chê
+const ciText = (r: Rate) => ci(r).map((x) => formatNum(x * 100, 0)).join("–") + "%";
+// tệ hơn mức chung một cách chắc chắn: cả khoảng tin cậy nằm trên mức chung, không chỉ con số cao hơn
+const surelyWorse = (r: Rate, base: number) => r.mentions > 0 && ci(r)[0] > base;
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // tên quán do người dùng đặt
 const color = (i: number) => SERIES[i % SERIES.length]; // màu theo thứ tự quán trong danh sách, không theo hạng
 
@@ -96,7 +101,7 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
     grid: { left: 8, right: 56, top: 24, bottom: 8, containLabel: true },
     tooltip: { ...TOOLTIP, trigger: "item", formatter: (p: { dataIndex: number }) => {
       const s = ranked[p.dataIndex];
-      return `<b>${esc(s.name)}</b><br/>Tiêu cực ${formatNum(pctOf(s) ?? 0)}% trên ${s.mentions} đánh giá`;
+      return `<b>${esc(s.name)}</b><br/>Tiêu cực ${formatNum(pctOf(s) ?? 0)}% trên ${s.mentions} đánh giá<br/>Khoảng tin cậy 95%: ${ciText(s)}`;
     } },
     // không in số trên trục: mỗi thanh đã có số, và trên điện thoại các mốc % chồng lên nhau
     xAxis: { type: "value", max: 100, splitLine: GRID_LINE, axisLabel: { show: false } },
@@ -106,7 +111,10 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
       type: "bar", barWidth: 14, data: ranked.map((s) => ({
         value: pctOf(s),
         // tệ hơn mức chung: đỏ; còn lại xám, để quán cần chú ý nổi lên
-        itemStyle: { color: overall !== null && (pctOf(s) ?? 0) > overall ? SENTIMENT_COLOR.negative : "#9a9c9f", borderRadius: [0, 3, 3, 0] },
+        itemStyle: {
+          color: data.overall.negative_rate != null && surelyWorse(s, data.overall.negative_rate) ? SENTIMENT_COLOR.negative : "#9a9c9f",
+          opacity: s.mentions >= MIN_MENTIONS ? 1 : 0.35, borderRadius: [0, 3, 3, 0],
+        },
       })),
       label: { show: true, position: "right", color: "#131416", fontSize: 12, formatter: (p: { value: number }) => `${formatNum(p.value)}%` },
       markLine: overall === null ? undefined : { silent: true, symbol: "none", lineStyle: { color: "#5d5f60", type: "dashed" },
@@ -144,7 +152,7 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
         const a = aspects[ps[0].dataIndex];
         return `<b>${ASPECT_LABEL[a]}</b><br/>` + data.stores.map((s, i) => {
           const r = s.aspects[a];
-          return `<span style="color:${color(i)}">●</span> ${esc(s.name)}: ${r?.mentions ? `${formatNum(pctOf(r) ?? 0)}% (${r.mentions} lượt)` : "chưa có"}`;
+          return `<span style="color:${color(i)}">●</span> ${esc(s.name)}: ${r?.mentions ? `${formatNum(pctOf(r) ?? 0)}% (${r.mentions} lượt, khoảng ${ciText(r)})` : "chưa có"}`;
         }).join("<br/>");
       },
     },
@@ -166,7 +174,7 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
           <h2 className="heading">Quán nào bị chê nhiều nhất</h2>
           <p className="text-xs text-muted">
             {worst ? <>Cao nhất: <b className="font-medium text-ink">{worst.name}</b> {formatNum(pctOf(worst) ?? 0)}%. </> : null}
-            Đỏ: tệ hơn mức chung; nét đứt: mức chung của mọi quán
+            Đỏ: chắc chắn tệ hơn mức chung (cả khoảng tin cậy 95% nằm trên nét đứt); nhạt: dưới {MIN_MENTIONS} lượt nhắc
           </p>
           <EChart option={ranking} height={40 + ranked.length * 34}
             label={ranked.map((s) => `${s.name}: tiêu cực ${formatNum(pctOf(s) ?? 0)}%`).join("; ")} />
