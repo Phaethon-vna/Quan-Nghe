@@ -5,6 +5,7 @@ import { AXIS_TEXT, EChart, GRID_LINE, TOOLTIP, type EOption } from "@/component
 import { useStores } from "@/components/store-context";
 import { api, type Compare } from "@/lib/api";
 import { ASPECT_LABEL, formatNum, SENTIMENT_COLOR, SERIES } from "@/lib/labels";
+import { bridgeGaps } from "@/lib/stats";
 import { useEffect, useMemo, useState } from "react";
 import { ciText, CompareTable, MIN_MENTIONS, surelyWorse, type Rate } from "./compare-table";
 
@@ -72,27 +73,6 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
     }],
   }), [data]); // eslint-disable-line react-hooks/exhaustive-deps -- ranked, overall suy ra từ data
 
-  // radar: "không bị chê" = 100% - tỉ lệ chê, để hình to hơn là tốt hơn
-  const radar = useMemo<EOption>(() => ({
-    legend: { bottom: 0, itemWidth: 12, itemHeight: 8, textStyle: AXIS_TEXT, type: "scroll" },
-    tooltip: { ...TOOLTIP, trigger: "item" },
-    radar: {
-      radius: "50%", center: ["50%", "46%"], splitNumber: 4, // chừa chỗ cho tên khía cạnh hai bên trên màn hẹp
-      indicator: aspects.map((a) => ({ name: ASPECT_LABEL[a], max: 100 })),
-      axisName: { color: "#131416", fontSize: 12 },
-      splitLine: { lineStyle: { color: "#e6e4df" } }, splitArea: { show: false }, axisLine: { lineStyle: { color: "#e6e4df" } },
-    },
-    series: [{
-      type: "radar", symbolSize: 5,
-      data: data.stores.map((s, i) => ({
-        name: s.name,
-        // chưa có lượt nhắc: bỏ trống điểm đó ("-"), không vẽ thành 0% (trông như bị chê hết)
-        value: aspects.map((a) => { const v = pctOf(s.aspects[a]); return v === null ? "-" : Math.round((100 - v) * 10) / 10; }),
-        lineStyle: { color: color(i), width: 2 }, itemStyle: { color: color(i) }, areaStyle: { color: color(i), opacity: 0.08 },
-      })),
-    }],
-  }), [data, aspects]);
-
   const grouped = useMemo<EOption>(() => ({
     grid: { left: 8, right: 8, top: 36, bottom: 8, containLabel: true },
     legend: { top: 0, right: 0, itemWidth: 12, itemHeight: 8, textStyle: AXIS_TEXT, type: "scroll" },
@@ -140,28 +120,88 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
   const groupedLabel = aspects.map((a) => `${ASPECT_LABEL[a]}: ${data.stores.map((s) => `${s.name} ${pctOf(s.aspects[a]) ?? "chưa có"}%`).join(", ")}`).join("; ");
   return (
     <div className="mt-5 space-y-6">
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section className="panel px-5 pt-4 pb-3">
-          <h2 className="heading">Quán nào bị chê nhiều nhất</h2>
-          <p className="text-xs text-muted">
-            {worst ? <>Cao nhất: <b className="font-medium text-ink">{worst.name}</b> {formatNum(pctOf(worst) ?? 0)}%. </> : null}
-            Đỏ: chắc chắn tệ hơn mức chung (cả khoảng tin cậy 95% nằm trên nét đứt); nhạt: dưới {MIN_MENTIONS} lượt nhắc
-          </p>
-          <EChart option={ranking} height={40 + ranked.length * 34}
-            label={ranked.map((s) => `${s.name}: tiêu cực ${formatNum(pctOf(s) ?? 0)}%`).join("; ")} />
-        </section>
-        <section className="panel px-5 pt-4 pb-3">
-          <h2 className="heading">Mỗi quán mạnh, yếu ở đâu</h2>
-          <p className="text-xs text-muted">Tỉ lệ lượt nhắc không bị chê theo khía cạnh: hình càng rộng càng tốt</p>
-          <EChart option={radar} height={300}
-            label={data.stores.map((s) => `${s.name}: ${aspects.map((a) => { const v = pctOf(s.aspects[a]); return `${ASPECT_LABEL[a]} ${v === null ? "chưa có" : `${formatNum(100 - v)}%`}`; }).join(", ")}`).join("; ")} />
-        </section>
-      </div>
+      <section className="panel px-5 pt-4 pb-3">
+        <h2 className="heading">Quán nào bị chê nhiều nhất</h2>
+        <p className="text-xs text-muted">
+          {worst ? <>Cao nhất: <b className="font-medium text-ink">{worst.name}</b> {formatNum(pctOf(worst) ?? 0)}%. </> : null}
+          Đỏ: chắc chắn tệ hơn mức chung (cả khoảng tin cậy 95% nằm trên nét đứt); nhạt: dưới {MIN_MENTIONS} lượt nhắc
+        </p>
+        <EChart option={ranking} height={40 + ranked.length * 34}
+          label={ranked.map((s) => `${s.name}: tiêu cực ${formatNum(pctOf(s) ?? 0)}%`).join("; ")} />
+      </section>
+      <section className="panel px-5 pt-4 pb-4">
+        <h2 className="heading">Mỗi quán mạnh, yếu ở đâu</h2>
+        <p className="text-xs text-muted">
+          Số trên mỗi trục: tỉ lệ lượt nhắc không bị chê, hình càng rộng càng tốt. Nét đứt xám: mức chung của mọi quán. Dấu gạch: dưới {MIN_MENTIONS} lượt nhắc, chưa đủ để kết luận.
+        </p>
+        <div className="mt-4 grid gap-x-8 gap-y-6 md:grid-cols-2">
+          {data.stores.map((s, i) => (s.mentions ? <StoreRadar key={s.id} store={s} overall={data.overall} aspects={aspects} tone={color(i)} /> : null))}
+        </div>
+      </section>
       <section className="panel px-5 pt-4 pb-3">
         <h2 className="heading">Tỉ lệ chê từng khía cạnh, theo quán</h2>
         <p className="mb-2 text-xs text-muted">Cột càng cao, càng đỏ thì tỉ lệ chê càng lớn. Dưới {MIN_MENTIONS} lượt nhắc: bản 3D không vẽ, bản 2D vẽ nhạt vì tỉ lệ chưa đáng tin.</p>
         <Chart3D option={grouped3d} height={420} label={groupedLabel} flat={<EChart option={grouped} height={300} label={groupedLabel} />} />
       </section>
+    </div>
+  );
+}
+
+// tỉ lệ "không bị chê"; ít lượt nhắc quá thì để trống: 1 lượt chê không có nghĩa khía cạnh đó tệ 100%
+const praised = (r: Rate | undefined) => (r && r.mentions >= MIN_MENTIONS && r.negative_rate !== null ? Math.round((1 - r.negative_rate) * 100) : null);
+
+// Mỗi quán một hình trên cùng các trục, đặt cạnh mức chung: bốn hình chồng nhau thì không đọc được quán nào
+function StoreRadar({ store, overall, aspects, tone }: { store: Compare["stores"][number]; overall: Compare["overall"]; aspects: string[]; tone: string }) {
+  const rows = aspects.map((a) => ({ a, name: ASPECT_LABEL[a], value: praised(store.aspects[a]), mentions: store.aspects[a]?.mentions ?? 0 }));
+  const known = rows.filter((r) => r.value !== null).sort((x, y) => y.value! - x.value!);
+  const [best, weakest] = [known[0], known[known.length - 1]];
+  const shape = bridgeGaps(rows.map((r) => r.value));
+  const usual = bridgeGaps(aspects.map((a) => praised(overall.aspects[a])));
+
+  const option = useMemo<EOption>(() => ({
+    tooltip: {
+      ...TOOLTIP, trigger: "item",
+      formatter: () => `<b>${esc(store.name)}</b><br/>` + rows.map((r) => `${r.name}: ${r.value === null ? `chưa đủ lượt nhắc (${r.mentions})` : `${r.value}% không bị chê, ${r.mentions} lượt`}`).join("<br/>"),
+    },
+    radar: {
+      radius: "60%", center: ["50%", "53%"], splitNumber: 4, axisNameGap: 10,
+      indicator: rows.map((r) => ({ name: r.name, max: 100 })),
+      axisName: {
+        formatter: (name?: string) => {
+          const v = rows.find((r) => r.name === name)?.value;
+          return `{n|${name}}\n{${v === null ? "m" : "v"}|${v === null ? "–" : `${v}%`}}`;
+        },
+        rich: {
+          n: { fontSize: 13, color: "#5d5f60", lineHeight: 18, align: "center" },
+          v: { fontSize: 16, fontWeight: 600, color: "#131416", lineHeight: 20, align: "center" },
+          m: { fontSize: 14, color: "#8f9195", lineHeight: 20, align: "center" },
+        },
+      },
+      splitLine: { lineStyle: { color: "#e6e4df" } }, splitArea: { show: false }, axisLine: { lineStyle: { color: "#e6e4df" } },
+    },
+    series: [{
+      type: "radar",
+      symbol: "none", // không chấm đỉnh: điểm bắc qua trục thiếu không phải số liệu thật
+      data: [
+        ...(usual ? [{ name: "Mức chung", value: usual, lineStyle: { color: "#8f9195", width: 1.5, type: "dashed" } }] : []),
+        ...(shape ? [{ name: store.name, value: shape, lineStyle: { color: tone, width: 2.5 }, itemStyle: { color: tone }, areaStyle: { color: tone, opacity: 0.18 } }] : []),
+      ],
+    }],
+  }), [store, overall, aspects, tone]); // eslint-disable-line react-hooks/exhaustive-deps -- rows suy ra từ store và aspects
+
+  return (
+    <div className="min-w-0">
+      <h3 className="flex items-center gap-2 text-[15px] font-medium">
+        <i aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: tone }} />
+        <span className="truncate" title={store.name}>{store.name}</span>
+      </h3>
+      <p className="mt-0.5 text-[13px] text-muted">
+        {known.length < 2 ? "Chưa đủ lượt nhắc để so sánh các khía cạnh."
+          : best.value === weakest.value ? <>Các khía cạnh đủ dữ liệu đều ở mức <b className="font-medium text-ink">{best.value}%</b>.</>
+          : <>Mạnh nhất: <b className="font-medium text-ink">{best.name} {best.value}%</b>. Yếu nhất: <b className="font-medium text-ink">{weakest.name} {weakest.value}%</b>.</>}
+      </p>
+      <EChart option={option} height={360}
+        label={`${store.name}: ${rows.map((r) => `${r.name} ${r.value === null ? "chưa đủ lượt nhắc" : `${r.value}% không bị chê`}`).join(", ")}`} />
     </div>
   );
 }
