@@ -41,3 +41,14 @@ def test_topic_filter_drops_off_topic_aspects():
         assert about_store(text), text
     for text in ["Phim này hay tuyệt vời", "Hôm nay trời đẹp quá", "Kỳ thi khó quá", "Sao hôm nay mưa"]:
         assert not about_store(text), text
+
+
+def test_complaint_phrases_only_name_real_problems():
+    from app.services.nlp import complaint_phrases
+
+    texts = ["Hôm trước đi một mình, phục vụ chậm", "Sáng nay đi với đồng nghiệp, phục vụ chậm, nước dùng đậm đà",
+             "Hôm trước đi một mình, giá hơi cao, thịt bò mềm", "Trưa nay đi với đồng nghiệp, giá hơi cao, nước dùng đậm đà, thịt bò mềm"]
+    assert {p["phrase"]: p["count"] for p in complaint_phrases(texts)} == {"phục vụ chậm": 2, "giá hơi cao": 2}
+    # cụm dài rõ nghĩa hơn được giữ thay cho từ chung chung
+    rude = ["Nhân viên thái độ khó chịu", "Nhân viên thái độ khó chịu quá", "Thái độ khó chịu"]
+    assert complaint_phrases(rude)[0]["phrase"] in ("nhân viên thái độ khó chịu", "thái độ khó chịu")

@@ -155,30 +155,58 @@ STOPWORDS = set("""và thì là mà của cho có được rất quá hơi lắm
 mọi_người lần đi đến nói thấy làm bị trải_nghiệm đầu_tiên hôm_nay cảm_thấy""".split())
 
 
+# một cụm chỉ được coi là lời chê nếu có từ nói lên vấn đề: "phục vụ chậm", không phải "phục vụ" hay "nhân viên"
+_COMPLAINT_RE = _pattern(NEGATIVE + """không|chẳng|chưa|chả|chật|chật chội|nóng|nóng nực|bở|lơ là|thiếu|xa|dai|cháy|khét|sống|thiu|mùi
+|ruồi|gián|đợi|chờ|nhầm|sai|vỡ|nhạt nhẽo|hết món|ít""".replace("\n", "").split("|"))
+# hoàn cảnh của khách, không phải điều bị chê: "hôm trước đi một mình, phục vụ chậm"
+_CONTEXT_RE = _pattern("""hôm|sáng nay|trưa nay|chiều nay|tối nay|tối qua|chủ nhật|thứ bảy|cuối tuần|lần đầu|một mình|đồng nghiệp|gia đình
+|bạn bè|người yêu|dẫn con|đi với|đi cùng""".replace("\n", "").split("|"))
+MAX_MODEL_CLAUSES = 400  # shortcut: mỗi lần chỉ hỏi model chừng này vế câu mới để trang không chậm; phần còn lại được hỏi ở lần tải sau
+_clause_negative: dict[str, bool] = {}  # model chấm vế câu nào rồi thì nhớ, dashboard tải lại không phải chấm lại
+
+
+def _negative_clauses(clauses: list[str]) -> set[str]:
+    """Vế câu từ điển không nhận ra khen hay chê ("bánh phở bị bở", "hôm trước đi một mình"): hỏi model."""
+    todo = [c for c in dict.fromkeys(clauses) if c not in _clause_negative][:MAX_MODEL_CLAUSES]
+    if todo:
+        if len(_clause_negative) > 20_000:
+            _clause_negative.clear()
+        _clause_negative.update({c: r["sentiment"] == "negative" for c, r in zip(todo, analyze_batch(todo))})
+    return {c for c in clauses if _clause_negative.get(c)}
+
+
 def complaint_phrases(texts: list[str], top: int = 8) -> list[dict]:
-    """Cụm từ khách hay nhắc trong các vế câu chê, như "thái độ", "mùi thuốc lá", "chỗ để xe".
-    Tách từ tiếng Việt trước ("thuốc_lá" là một từ) rồi đếm cụm 1–3 từ theo số review (mỗi review tính một lần).
-    Cụm 1 từ chỉ lấy từ ghép (từ đơn như "quán", "món" quá chung). Bỏ cụm con nằm trong cụm dài hơn cùng số lần."""
+    """Điều khách chê, như "phục vụ chậm", "giá hơi cao", đếm theo số review (mỗi review tính một lần).
+    Chỉ lấy trong vế câu thật sự là lời chê, và cụm phải có từ nói lên vấn đề. Tách từ tiếng Việt trước ("thuốc_lá" là một từ)."""
     from underthesea import word_tokenize  # nặng, chỉ nạp khi cần
 
+    by_text = [[c.strip() for c in _CLAUSE_SPLIT.split(normalize(t)) if c.strip()] for t in texts]
+    unsure = _negative_clauses([c for clauses in by_text for c in clauses if _clause_score(c) == 0])
     counts: Counter = Counter()
-    for text in texts:
+    for clauses in by_text:
         grams = set()
-        for clause in _CLAUSE_SPLIT.split(normalize(text)):
-            # vế câu từ điển thấy khen thì bỏ: "phở ngon" trong review chê phục vụ không phải lời chê
-            if not clause.strip() or _clause_score(clause) > 0:
+        for clause in clauses:
+            if _clause_score(clause) >= 0 and clause not in unsure:
                 continue
-            words = [w.lower() for w in word_tokenize(clause) if re.match(r"\w", w)]
-            words = [w.replace(" ", "_") for w in words]
-            for n in (1, 2, 3):
+            words = [w.lower().replace(" ", "_") for w in word_tokenize(clause) if re.match(r"\w", w)]
+            for n in range(1, 9):  # đủ dài để giữ trọn "gọi món mãi không thấy ai"
                 for i in range(len(words) - n + 1):
                     g = words[i:i + n]
+                    phrase = " ".join(g).replace("_", " ")
                     if g[0] in STOPWORDS or g[-1] in STOPWORDS or (n == 1 and "_" not in g[0]):
                         continue
-                    grams.add(" ".join(g).replace("_", " "))
+                    if _COMPLAINT_RE.search(phrase) and not _CONTEXT_RE.search(phrase):
+                        grams.add(phrase)
         counts.update(grams)
     ranked = [(p, n) for p, n in counts.most_common() if n >= 2]
-    kept = [(p, n) for p, n in ranked if not any(p != q and f" {p} " in f" {q} " and n == m for q, m in ranked)]
+    ranked.sort(key=lambda x: (-x[1], -len(x[0])))
+    kept: list[tuple[str, int]] = []
+    for phrase, n in ranked:
+        # cụm dài hơn mà vẫn gần đủ số lần thì rõ nghĩa hơn: "thái độ khó chịu" thay cho "khó chịu"
+        phrase, n = max(((q, m) for q, m in ranked if f" {phrase} " in f" {q} " and m >= 0.7 * n), key=lambda x: len(x[0]))
+        if not any(f" {phrase} " in f" {q} " or f" {q} " in f" {phrase} " for q, _ in kept):
+            kept.append((phrase, n))
+    kept.sort(key=lambda x: -x[1])
     return [{"phrase": p, "count": n} for p, n in kept[:top]]
 
 
