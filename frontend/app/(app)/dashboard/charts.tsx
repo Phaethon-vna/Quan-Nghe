@@ -398,7 +398,7 @@ export function ComplaintChart({ items, since }: { items: Summary["complaints"];
     tooltip: { ...TOOLTIP, trigger: "item", formatter: (p: { name: string; value: number }) => `“${esc(p.name)}”: <b>${p.value}</b> đánh giá có lời chê` },
     xAxis: { type: "value", show: false, max: Math.max(1, ...items.map((c) => c.count)) },
     yAxis: { type: "category", inverse: true, data: items.map((c) => c.phrase), axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { ...AXIS_TEXT, color: "#131416", fontSize: 13, width: 120, overflow: "truncate" } },
+      axisLabel: { ...AXIS_TEXT, color: "#131416", fontSize: 13, lineHeight: 16, width: 158, overflow: "break" } }, // cụm chê dài xuống dòng, không bị cắt
     series: [{
       type: "bar", barWidth: 12, data: items.map((c) => c.count),
       itemStyle: { color: C.negative, borderRadius: [0, 3, 3, 0] },
@@ -411,7 +411,7 @@ export function ComplaintChart({ items, since }: { items: Summary["complaints"];
     <section>
       <h2 className="heading mb-2">Khách hay nhắc khi chê</h2>
       <div className="panel px-3 py-2">
-        <EChart option={option} height={16 + items.length * 30}
+        <EChart option={option} height={16 + items.length * 40}
           label={items.map((c) => `${c.phrase}: ${c.count}`).join(", ")}
           onClick={(e) => router.push(`/reviews?q=${encodeURIComponent(e.name)}&complaint=true&hidden=false${since ? `&date_from=${since}` : ""}`)} />
       </div>
