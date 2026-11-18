@@ -40,7 +40,7 @@ export function MembersSettings({ store }: { store: Store }) {
       {!members ? (
         <p className="text-sm text-muted">Đang tải…</p>
       ) : (
-        <ul className="divide-y divide-border rounded-md bg-surface">
+        <ul className="divide-y divide-border rounded-md border border-border bg-surface">
           {members.map((m) => (
             <li key={m.user_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
               <span className="min-w-0 flex-1 truncate text-sm">{m.email}</span>
