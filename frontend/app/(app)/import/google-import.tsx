@@ -4,7 +4,6 @@
 import { Busy } from "@/components/dots";
 import { SectionRow, StatusLine } from "@/components/section-row";
 import { api, json } from "@/lib/api";
-import { formatNum } from "@/lib/labels";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -14,7 +13,6 @@ type Job = {
 };
 
 const SIZES = [100, 200, 500];
-const PRICE_PER_REVIEW = 0.0006; // USD, gói Free của Apify
 const POLL_MS = 5000;
 
 export function GoogleImport({ storeId, storeName }: { storeId: number; storeName: string }) {
@@ -104,10 +102,9 @@ export function GoogleImport({ storeId, storeName }: { storeId: number; storeNam
             </div>
             <div>
               <label htmlFor="maps-size" className="label">Số đánh giá tối đa</label>
-              <select id="maps-size" value={size} onChange={(e) => setSize(Number(e.target.value))} className="input" aria-describedby="maps-cost">
+              <select id="maps-size" value={size} onChange={(e) => setSize(Number(e.target.value))} className="input">
                 {SIZES.map((n) => <option key={n} value={n}>{n} đánh giá mới nhất</option>)}
               </select>
-              <p id="maps-cost" className="mt-1 text-xs text-muted">Tốn tối đa khoảng {formatNum(size * PRICE_PER_REVIEW, 2)} USD trên tài khoản Apify.</p>
             </div>
             <div className="flex flex-wrap items-center gap-4">
               <button disabled={busy} className="btn btn-primary">{busy ? <Busy text="Đang gửi" /> : "Lấy đánh giá"}</button>
