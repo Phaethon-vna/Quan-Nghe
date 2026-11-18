@@ -44,7 +44,8 @@ export default function EChart3DCanvas({ option, label, onClick, onFail }: {
       const c = echarts.init(node, null, { renderer: "canvas" });
       chart.current = c;
       c.on("click", (p) => click.current?.(p as unknown as { data: { value: number[] } }));
-      ro = new ResizeObserver(() => c.resize());
+      // khung về 0 khi biểu đồ vừa bị gỡ khỏi trang (chuyển trang, bấm 2D): echarts-gl báo lỗi nếu tạo texture rộng 0
+      ro = new ResizeObserver(([e]) => { if (e.contentRect.width > 0 && e.contentRect.height > 0) c.resize(); });
       ro.observe(node);
     } catch {
       onFail(); // máy không tạo được ngữ cảnh WebGL: chuyển về bản 2D
