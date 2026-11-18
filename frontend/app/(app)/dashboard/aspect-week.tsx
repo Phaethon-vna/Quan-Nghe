@@ -1,7 +1,7 @@
 "use client";
 
 // Khía cạnh × tuần × tỉ lệ chê: một hình cho thấy vấn đề nằm ở đâu và bắt đầu từ khi nào.
-import { BAR3D, Chart3D, levelLegend, levelLegend3D, scene3D } from "@/components/chart3d";
+import { BAR3D, Chart3D, LEVEL_INK, levelLegend, scene3D } from "@/components/chart3d";
 import { AXIS_TEXT, EChart, TOOLTIP, type EOption } from "@/components/echart";
 import type { Summary } from "@/lib/api";
 import { ASPECT_LABEL } from "@/lib/labels";
@@ -38,7 +38,7 @@ export function AspectWeekChart({ data }: { data: Summary }) {
 
   const option = useMemo<EOption>(() => ({
     tooltip: { ...TOOLTIP, formatter: (p: { value: number[] }) => tip(p.value[0], p.value[1]) },
-    visualMap: levelLegend3D(2),
+    visualMap: levelLegend(2),
     grid3D: scene3D(Math.max(70, weeks.length * 11), Math.max(36, aspects.length * 13)),
     xAxis3D: { type: "category", data: labels, name: "" },
     yAxis3D: { type: "category", data: names, name: "" },
@@ -54,7 +54,7 @@ export function AspectWeekChart({ data }: { data: Summary }) {
     yAxis: { type: "category", data: names, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { ...AXIS_TEXT, color: "#131416" } },
     series: [{
       type: "heatmap", itemStyle: { borderColor: "#ffffff", borderWidth: 3, borderRadius: 4 },
-      data: cells.map((c) => ({ value: [c.x, c.y, c.pct], label: { show: true, fontSize: 11, color: c.pct >= 50 ? "#ffffff" : "#2b3140", formatter: `${c.pct}%` } })),
+      data: cells.map((c) => ({ value: [c.x, c.y, c.pct], label: { show: true, fontSize: 11, color: c.pct >= 50 ? "#ffffff" : LEVEL_INK, formatter: `${c.pct}%` } })),
     }],
   }), [cells]); // eslint-disable-line react-hooks/exhaustive-deps -- các phần còn lại suy ra cùng cells
 

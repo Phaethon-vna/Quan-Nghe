@@ -11,23 +11,21 @@ const Canvas = dynamic(() => import("./echart3d-canvas"), {
   loading: () => <div className="h-full animate-pulse rounded-md bg-raised" />,
 });
 
-// thang một màu đỏ theo tỉ lệ chê (%), dùng chung cho bản 2D và 3D; mức đậm dùng chữ trắng
-export const LEVELS = [
-  { min: 0, max: 25, bg: "#f6e0da", ink: "#2b3140", label: "dưới 25%" },
-  { min: 25, max: 50, bg: "#e9a99e", ink: "#2b3140", label: "25–50%" },
-  { min: 50, max: 75, bg: "#c8584a", ink: "#ffffff", label: "50–75%" },
-  { min: 75, max: 101, bg: "#8f241b", ink: "#ffffff", label: "từ 75%" },
+// thang một màu đỏ theo tỉ lệ chê (%), dùng chung cho bản 2D và 3D (đã qua validate_palette --ordinal).
+// chữ trên ô: từ 50% trở lên dùng màu trắng, dưới 50% dùng LEVEL_INK
+export const LEVEL_INK = "#131416";
+export const LEVEL_PIECES = [
+  { gte: 0, lt: 25, color: "#f0a48f", label: "dưới 25%" },
+  { gte: 25, lt: 50, color: "#e0634c", label: "25–50%" },
+  { gte: 50, lt: 75, color: "#bf2f22", label: "50–75%" },
+  { gte: 75, lt: 101, color: "#7c1710", label: "từ 75%" },
 ];
-export const LEVEL_PIECES = LEVELS.map((l) => ({ gte: l.min, lt: l.max, color: l.bg, label: l.label }));
-// cột 3D được chiếu sáng nên màu nhạt đi: dùng thang đậm hơn cùng các mốc
-const PIECES_3D = ["#f0a48f", "#e0634c", "#bf2f22", "#7c1710"].map((color, i) => ({ ...LEVEL_PIECES[i], color }));
 
 /** Chú giải màu theo tỉ lệ chê. dimension: vị trí của tỉ lệ trong value của mỗi cột. */
-export const levelLegend = (dimension: number, extra: object[] = [], pieces: object[] = LEVEL_PIECES) => ({
+export const levelLegend = (dimension: number, extra: object[] = []) => ({
   type: "piecewise", orient: "horizontal", left: "center", bottom: 0, itemWidth: 14, itemHeight: 10, textStyle: AXIS_TEXT,
-  dimension, pieces: [...extra, ...pieces],
+  dimension, pieces: [...extra, ...LEVEL_PIECES],
 });
-export const levelLegend3D = (dimension: number, extra: object[] = []) => levelLegend(dimension, extra, PIECES_3D);
 
 /** Khung 3D: mặt đất cùng màu nền trang, nắng chiếu xiên có bóng đổ, khử răng cưa. Tắt thu phóng để con lăn vẫn cuộn trang. */
 export const scene3D = (boxWidth: number, boxDepth: number, zoom = 1) => ({

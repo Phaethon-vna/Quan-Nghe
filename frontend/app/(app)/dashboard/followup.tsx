@@ -4,7 +4,7 @@
 import { api, json, type Action, type Summary } from "@/lib/api";
 import { ASPECT_LABEL, formatDate, formatPct } from "@/lib/labels";
 import { useMemo, useState } from "react";
-import { BAR3D, Chart3D, LEVEL_PIECES, levelLegend3D, scene3D } from "@/components/chart3d";
+import { BAR3D, Chart3D, LEVEL_INK, LEVEL_PIECES, levelLegend, scene3D } from "@/components/chart3d";
 import { Busy } from "@/components/dots";
 import { AXIS_TEXT, EChart, TOOLTIP, type EOption } from "@/components/echart";
 
@@ -176,7 +176,7 @@ export function TimeHeatmap({ data }: { data: Summary["by_time"] }) {
       emphasis: { itemStyle: { borderColor: "#131416", borderWidth: 1 } },
       data: cells.flatMap((row, si) => row.map((c, d) => {
         const v = cellRate(c);
-        const ink = v >= 50 ? "#ffffff" : v >= 0 ? "#2b3140" : "#8f9195";
+        const ink = v >= 50 ? "#ffffff" : v >= 0 ? LEVEL_INK : "#6b6d70";
         return { value: [d, si, v], label: { show: c.total > 0, color: ink, fontSize: 12, formatter: `${c.negative}/${c.total}` } };
       })),
     }],
@@ -188,7 +188,7 @@ export function TimeHeatmap({ data }: { data: Summary["by_time"] }) {
       const c = cells[p.value[1]][p.value[0]];
       return `<b>${slots[p.value[1]]}, ${DAY_NAMES[p.value[0]]}</b><br/>${c.negative}/${c.total} góp ý có lời chê`;
     } },
-    visualMap: levelLegend3D(3, [THIN]),
+    visualMap: levelLegend(3, [THIN]),
     grid3D: scene3D(100, 72),
     xAxis3D: { type: "category", data: DAYS, name: "" },
     yAxis3D: { type: "category", data: slots.map((s) => s.split(" ")[0]), name: "" },

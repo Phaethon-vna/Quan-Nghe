@@ -17,8 +17,8 @@ const surelyBetter = (r: Rate, base: number) => r.mentions > 0 && ci(r)[1] < bas
 
 // nền nhạt hơn thang của biểu đồ để chữ nhỏ trong ô vẫn đọc rõ (tương phản từ 7:1)
 const TINTS = [
-  { max: 25, bg: "#fbeeea", label: "Dưới 25%" },
-  { max: 50, bg: "#f6d5cd", label: "25–50%" },
+  { max: 25, bg: "#fcefeb", label: "Dưới 25%" },
+  { max: 50, bg: "#f5cdc4", label: "25–50%" },
   { max: 75, bg: "#eeb0a4", label: "50–75%" },
   { max: 101, bg: "#e08a7c", label: "Từ 75%" },
 ];

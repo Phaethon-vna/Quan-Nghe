@@ -1,6 +1,6 @@
 "use client";
 
-import { BAR3D, Chart3D, levelLegend3D, scene3D } from "@/components/chart3d";
+import { BAR3D, Chart3D, levelLegend, scene3D } from "@/components/chart3d";
 import { AXIS_TEXT, EChart, GRID_LINE, TOOLTIP, type EOption } from "@/components/echart";
 import { useStores } from "@/components/store-context";
 import { api, type Compare } from "@/lib/api";
@@ -102,7 +102,7 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
       const s = data.stores[p.value[1]], r = s.aspects[aspects[p.value[0]]];
       return `<b>${esc(s.name)}</b><br/>${ASPECT_LABEL[aspects[p.value[0]]]}: chê ${formatNum(pctOf(r) ?? 0)}% trên ${r.mentions} lượt nhắc<br/>Khoảng tin cậy 95%: ${ciText(r)}`;
     } },
-    visualMap: levelLegend3D(2),
+    visualMap: levelLegend(2),
     grid3D: scene3D(Math.max(70, aspects.length * 18), Math.max(30, data.stores.length * 20), 0.88), // khung rộng cả trang nên đưa máy quay lại gần
     xAxis3D: { type: "category", data: aspects.map((a) => ASPECT_LABEL[a]), name: "" },
     yAxis3D: { type: "category", data: data.stores.map((s) => (s.name.length > 18 ? `${s.name.slice(0, 17)}…` : s.name)), name: "" },
