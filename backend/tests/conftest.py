@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.db import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.routers import auth, insights, public, reviews, stores  # noqa: E402
+from app.routers import auth, google_import, insights, public, reviews, stores  # noqa: E402
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def client():
     with engine.begin() as c:
         c.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
     for limiter in (auth.forgot_limit, public.per_ip, public.per_store, public.demo_per_ip, public.demo_all, auth.failed_logins, insights.per_store,
-                    reviews.draft_limit, stores.test_limit):
+                    reviews.draft_limit, stores.test_limit, google_import.per_store):
         limiter._hits.clear()
     with TestClient(app) as c:
         yield c

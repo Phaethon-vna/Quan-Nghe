@@ -142,10 +142,17 @@ async def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store 
     if len(df) > MAX_IMPORT_ROWS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Tối đa {MAX_IMPORT_ROWS} dòng mỗi lần")
 
+    ids, skipped = import_rows(db, store, df.to_dict("records"))
+    tasks.add_task(analyze_reviews, ids)
+    return {"imported": len(ids), "skipped": skipped}
+
+
+def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int], int]:
+    """Lưu các dòng đánh giá (từ file hoặc Apify), bỏ dòng trống và dòng trùng external_id. Trả về (id đã lưu, số dòng bỏ qua)."""
     existing = set(db.scalars(select(Review.external_id).where(
         Review.store_id == store.id, Review.external_id.is_not(None))).all())
     reviews, skipped = [], 0
-    for row in df.to_dict("records"):
+    for row in rows:
         content = str(_clean(row.get("content")) or "").strip()[:2000]  # ô trống pandas đọc thành NaN, str ra "nan"
         ext = _clean(row.get("external_id"))
         ext = str(ext) if ext is not None else None
@@ -166,8 +173,7 @@ async def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store 
         ))
     db.add_all(reviews)
     db.commit()
-    tasks.add_task(analyze_reviews, [r.id for r in reviews])
-    return {"imported": len(reviews), "skipped": skipped}
+    return [r.id for r in reviews], skipped
 
 
 # mỗi gợi ý chiếm GPU vài giây

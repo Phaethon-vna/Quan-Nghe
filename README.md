@@ -159,6 +159,13 @@ Mở http://localhost:3000. Frontend gọi backend qua proxy `/api/backend/*` (�
 
 Thử form QR trên điện thoại: mở dashboard bằng địa chỉ mạng LAN (ví dụ `http://192.168.x.x:3000`), không dùng `localhost`, để mã QR trỏ đúng máy.
 
+## Lấy đánh giá bằng link Google Maps
+Trang **Nhập dữ liệu** nhận link của quán trên Google Maps và lấy tối đa 500 đánh giá mới nhất qua [Apify](https://apify.com/compass/google-maps-reviews-scraper). Thêm token vào file `.env` ở thư mục gốc (không commit file này):
+```
+APIFY_TOKEN=token_của_bạn
+```
+Chi phí tính trên tài khoản Apify của bạn, khoảng 0,0006 USD mỗi đánh giá. Hệ thống không lấy tên người viết. Chỉ dùng cho mục đích học tập và kiểm tra điều khoản của Google trước khi dùng thật.
+
 ## Tóm tắt AI, gợi ý trả lời, báo cáo tuần
 Phần AI ("Gợi ý cải thiện" ở Tổng quan, "Gợi ý bằng AI" khi trả lời review) dùng model **Qwen2.5 3B chạy trên máy qua Ollama**: miễn phí, không cần mạng, nội dung review không gửi ra ngoài. Chưa chạy Ollama thì các nút AI báo "Chưa chạy Ollama", phần còn lại của web vẫn chạy.
 

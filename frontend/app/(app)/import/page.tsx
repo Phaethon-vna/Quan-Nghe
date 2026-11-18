@@ -5,6 +5,7 @@ import { useStores } from "@/components/store-context";
 import { api, can, json } from "@/lib/api";
 import Link from "next/link";
 import { useState } from "react";
+import { GoogleImport } from "./google-import";
 
 type Status = { ok: boolean; text: string } | null;
 
@@ -64,6 +65,8 @@ export default function ImportPage() {
     <div>
       <h1 className="title">Nhập dữ liệu</h1>
       <p className="mt-1 mb-4 text-[15px] text-muted">Đánh giá mới được phân tích ngay sau khi nhập vào {store?.name}.</p>
+
+      {store && <GoogleImport key={store.id} storeId={store.id} storeName={store.name} />}
 
       <SectionRow title="Import từ file" description={<>
         <p>File CSV hoặc Excel, tối đa 5MB và 10.000 dòng.</p>

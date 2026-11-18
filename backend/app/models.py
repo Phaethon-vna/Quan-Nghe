@@ -31,6 +31,7 @@ class Store(Base):
     reviews: Mapped[list["Review"]] = relationship(cascade="all, delete-orphan")
     insight: Mapped["StoreInsight | None"] = relationship(cascade="all, delete-orphan")
     actions: Mapped[list["StoreAction"]] = relationship(cascade="all, delete-orphan")
+    scrape_jobs: Mapped[list["ScrapeJob"]] = relationship(cascade="all, delete-orphan")
     members: Mapped[list["StoreMember"]] = relationship(cascade="all, delete-orphan")
 
 
@@ -118,6 +119,25 @@ class StoreAction(Base):
     aspect: Mapped[str | None] = mapped_column(String(20))  # None = tổng thể
     note: Mapped[str] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ScrapeJob(Base):
+    """Một lần lấy đánh giá từ link Google Maps qua Apify."""
+    __tablename__ = "scrape_jobs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id", ondelete="CASCADE"), index=True)
+    url: Mapped[str] = mapped_column(String(2000))
+    max_reviews: Mapped[int]
+    run_id: Mapped[str] = mapped_column(String(40))
+    dataset_id: Mapped[str] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(12), default="running")  # running | ready | importing | imported | failed
+    place_name: Mapped[str | None] = mapped_column(String(300))  # tên quán Apify tìm được, để người dùng kiểm tra đúng quán
+    found: Mapped[int] = mapped_column(default=0)
+    imported: Mapped[int] = mapped_column(default=0)
+    skipped: Mapped[int] = mapped_column(default=0)
+    error: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 def counted():

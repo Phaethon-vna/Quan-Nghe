@@ -51,6 +51,7 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      APIFY_TOKEN: ${APIFY_TOKEN:-}
       # IP khách lấy từ X-Forwarded-For do frontend gửi (chặn spam QR theo từng khách). An toàn vì backend
       # không mở cổng ra ngoài: chỉ frontend trong mạng Docker gọi được
       TRUST_PROXY: "1"
