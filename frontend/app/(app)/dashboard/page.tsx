@@ -8,6 +8,7 @@ import { api, can, type Action, type Anomalies, type AspectRow, type Review, typ
 import { ActionsPanel, TimeHeatmap } from "./followup";
 import { AspectWeekChart } from "./aspect-week";
 import { AspectChart, ComplaintChart, Kpis, MoodCard, SourceChart, TrendChart } from "./charts";
+import { ComplaintFlow } from "./complaint-flow";
 import { ASPECT_LABEL, formatDate, SOURCE_LABEL } from "@/lib/labels";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -127,6 +128,7 @@ export default function DashboardPage() {
             <Kpis data={data} rangeLabel={rangeLabel} />
             <AspectWeekChart data={data} />
             <AspectChart aspects={aspects} since={data.since} />
+            <ComplaintFlow flow={data.complaint_flow ?? []} since={data.since} />
             <MoodCard data={data} />
             <TrendChart data={data} actions={actions} />
             <SourceChart data={data} />

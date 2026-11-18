@@ -68,6 +68,7 @@ export type Summary = {
   complaints: { phrase: string; count: number }[];
   open_complaints: number;
   rating_dist: number[]; // số lượt 1★..5★
+  complaint_flow: { source: string; aspect: string; status: "todo" | "doing" | "done"; count: number }[];
   // cùng độ dài ngay trước khoảng đang xem; null khi xem toàn bộ lịch sử
   previous: { total: number; analyzed: number; sentiment: Counts; avg_rating: number | null; rating_dist: number[] } | null;
   // chỉ góp ý qua QR: cells[khung giờ][thứ 0 = thứ Hai]

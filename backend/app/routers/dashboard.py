@@ -61,6 +61,7 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
     week_aspects = defaultdict(lambda: defaultdict(Counter))  # tuần -> khía cạnh -> cảm xúc: vấn đề bắt đầu từ khi nào
     aspects = defaultdict(Counter)
     latest_negative = {}  # aspect -> nội dung review tiêu cực mới nhất, để chủ quán đọc lời khách
+    flow = Counter()  # (nguồn, khía cạnh bị chê, trạng thái xử lý) -> số lượt chê
     for r in sorted(analyzed, key=lambda r: r.created_at, reverse=True):
         day = vn_date(r.created_at)  # tuần bắt đầu thứ Hai theo giờ VN
         monday = (day - timedelta(days=day.weekday())).isoformat()
@@ -73,6 +74,7 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
             week_aspects[monday][a.aspect][a.sentiment] += 1
             if a.sentiment == "negative":
                 latest_negative.setdefault(a.aspect, {"content": r.content, "created_at": as_utc(r.created_at)})
+                flow[r.source, a.aspect, r.status or "todo"] += 1
 
     def row(counter):
         return {s: counter[s] for s in SENTIMENTS}
@@ -112,6 +114,7 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
                   for w, c in sorted(trend.items())],
         "aspects": sorted(aspect_rows, key=lambda x: x["total"], reverse=True),
         "complaints": phrases,
+        "complaint_flow": [{"source": s, "aspect": a, "status": st, "count": n} for (s, a, st), n in flow.items()],
         "open_complaints": sum(1 for r in analyzed if r.status != "done" and is_complaint(r)),  # lời chê chưa xử lý xong
         "by_time": by_time(analyzed),
     }
