@@ -4,6 +4,7 @@
 import { api, json, type Action, type Summary } from "@/lib/api";
 import { ASPECT_LABEL, formatDate, formatPct } from "@/lib/labels";
 import { useMemo, useState } from "react";
+import { BAR3D, Chart3D, LEVEL_PIECES, levelLegend3D, scene3D } from "@/components/chart3d";
 import { Busy } from "@/components/dots";
 import { AXIS_TEXT, EChart, TOOLTIP, type EOption } from "@/components/echart";
 
@@ -142,13 +143,8 @@ const DAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const DAY_NAMES = ["thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật"];
 const MIN_QR = 10; // ít góp ý QR quá thì bảng chỉ là vài ô lẻ
 const MIN_CELL = 3; // ô ít góp ý hơn thì không tô màu: 1/1 = 100% không nói lên gì
-// thang một màu đỏ, nhạt -> đậm theo tỉ lệ chê (%); mức đậm dùng chữ trắng. -1: ô dưới MIN_CELL góp ý, không tô
-const LEVELS = [
-  { min: 0, max: 25, bg: "#f6e0da", ink: "#2b3140", label: "dưới 25%" },
-  { min: 25, max: 50, bg: "#e9a99e", ink: "#2b3140", label: "25–50%" },
-  { min: 50, max: 75, bg: "#c8584a", ink: "#ffffff", label: "50–75%" },
-  { min: 75, max: 101, bg: "#8f241b", ink: "#ffffff", label: "từ 75%" },
-];
+const THIN = { value: -1, color: "#d9d7d2", label: `dưới ${MIN_CELL} góp ý` }; // -1: ô quá ít góp ý, tỉ lệ không nói lên gì
+const cellRate = (c: { total: number; negative: number }) => (c.total >= MIN_CELL ? Math.round((c.negative / c.total) * 100) : -1);
 
 // Khách chê vào lúc nào: khung giờ × thứ trong tuần, chỉ từ góp ý QR (gửi ngay tại quán nên giờ gửi ~ giờ ở quán)
 export function TimeHeatmap({ data }: { data: Summary["by_time"] }) {
@@ -161,6 +157,7 @@ export function TimeHeatmap({ data }: { data: Summary["by_time"] }) {
       worst = { slot: s, day: d, rate, neg: c.negative, n: c.total };
   }));
   const w = worst as { slot: number; day: number; rate: number; neg: number; n: number } | null;
+  const summary = `Góp ý có lời chê theo khung giờ và thứ, ${total} góp ý QR${w ? `; nhiều nhất ${slots[w.slot]} ${DAY_NAMES[w.day]}` : ""}`;
 
   const option = useMemo<EOption>(() => ({
     grid: { left: 4, right: 4, top: 4, bottom: 36, containLabel: true },
@@ -172,23 +169,40 @@ export function TimeHeatmap({ data }: { data: Summary["by_time"] }) {
     yAxis: { type: "category", data: slots, inverse: true, axisLine: { show: false }, axisTick: { show: false }, axisLabel: AXIS_TEXT },
     visualMap: {
       type: "piecewise", orient: "horizontal", left: "center", bottom: 0, itemWidth: 14, itemHeight: 10, textStyle: AXIS_TEXT,
-      pieces: [{ value: -1, color: "#f3f2ef", label: `dưới ${MIN_CELL} góp ý` }, ...LEVELS.map((l) => ({ gte: l.min, lt: l.max, color: l.bg, label: l.label }))],
+      pieces: [{ ...THIN, color: "#f3f2ef" }, ...LEVEL_PIECES],
     },
     series: [{
       type: "heatmap", itemStyle: { borderColor: "#ffffff", borderWidth: 3, borderRadius: 4 },
       emphasis: { itemStyle: { borderColor: "#131416", borderWidth: 1 } },
       data: cells.flatMap((row, si) => row.map((c, d) => {
-        const v = c.total >= MIN_CELL ? Math.round((c.negative / c.total) * 100) : -1;
+        const v = cellRate(c);
         const ink = v >= 50 ? "#ffffff" : v >= 0 ? "#2b3140" : "#8f9195";
         return { value: [d, si, v], label: { show: c.total > 0, color: ink, fontSize: 12, formatter: `${c.negative}/${c.total}` } };
       })),
     }],
   }), [cells, slots]);
 
+  // chiều cao: số lời chê (khung giờ nào nặng nhất); màu: tỉ lệ chê trong khung giờ đó
+  const option3d = useMemo<EOption>(() => ({
+    tooltip: { ...TOOLTIP, formatter: (p: { value: number[] }) => {
+      const c = cells[p.value[1]][p.value[0]];
+      return `<b>${slots[p.value[1]]}, ${DAY_NAMES[p.value[0]]}</b><br/>${c.negative}/${c.total} góp ý có lời chê`;
+    } },
+    visualMap: levelLegend3D(3, [THIN]),
+    grid3D: scene3D(100, 72),
+    xAxis3D: { type: "category", data: DAYS, name: "" },
+    yAxis3D: { type: "category", data: slots.map((s) => s.split(" ")[0]), name: "" },
+    zAxis3D: { type: "value", min: 0, minInterval: 1, name: "" },
+    series: [{
+      ...BAR3D, barSize: 9,
+      data: cells.flatMap((row, si) => row.flatMap((c, d) => (c.total ? [{ value: [d, si, Math.max(c.negative, 0.08), cellRate(c)] }] : []))),
+    }],
+  }), [cells, slots]);
+
   return (
     <section className="panel px-5 pt-4 pb-4">
       <h2 className="heading">Khách chê vào lúc nào</h2>
-      <p className="text-xs text-muted">Chỉ tính góp ý qua mã QR: đánh giá Google Maps không có giờ khách ở quán.</p>
+      <p className="text-xs text-muted">Cột càng cao càng nhiều lời chê, càng đỏ thì tỉ lệ chê càng lớn. Chỉ tính góp ý qua mã QR: đánh giá Google Maps không có giờ khách ở quán.</p>
       {total < MIN_QR ? (
         <p className="mt-3 text-sm text-muted">
           Cần ít nhất {MIN_QR} góp ý qua mã QR trong khoảng này để xem theo giờ (đang có {total}).
@@ -200,10 +214,13 @@ export function TimeHeatmap({ data }: { data: Summary["by_time"] }) {
               ? <>Chê nhiều nhất: <b className="font-medium">{slots[w.slot].split(" ")[0]} {DAY_NAMES[w.day]}</b>, {w.neg}/{w.n} góp ý có lời chê.</>
               : "Chưa khung giờ nào có lời chê."}
           </p>
-          <div className="mt-2 overflow-x-auto"><div className="min-w-[440px]">
-            <EChart option={option} height={56 + slots.length * 40}
-              label={`Góp ý có lời chê theo khung giờ và thứ, ${total} góp ý QR${w ? `; nhiều nhất ${slots[w.slot]} ${DAY_NAMES[w.day]}` : ""}`} />
-          </div></div>
+          <div className="mt-2">
+            <Chart3D option={option3d} height={400} label={summary} flat={
+              <div className="overflow-x-auto"><div className="min-w-[440px]">
+                <EChart option={option} height={56 + slots.length * 40} label={summary} />
+              </div></div>
+            } />
+          </div>
         </>
       )}
     </section>

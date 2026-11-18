@@ -1,14 +1,12 @@
 "use client";
 
+import { BAR3D, Chart3D, levelLegend3D, scene3D } from "@/components/chart3d";
 import { AXIS_TEXT, EChart, GRID_LINE, TOOLTIP, type EOption } from "@/components/echart";
 import { useStores } from "@/components/store-context";
 import { api, type Compare } from "@/lib/api";
 import { ASPECT_LABEL, formatNum, SENTIMENT_COLOR, SERIES } from "@/lib/labels";
-import { wilson } from "@/lib/stats";
 import { useEffect, useMemo, useState } from "react";
-
-const MIN_MENTIONS = 3; // ít lượt nhắc quá thì tỉ lệ không đáng tin, không tô đỏ
-type Rate = { mentions: number; negative_rate: number | null };
+import { ciText, CompareTable, MIN_MENTIONS, surelyWorse, type Rate } from "./compare-table";
 
 export default function ComparePage() {
   const { select } = useStores();
@@ -24,71 +22,23 @@ export default function ComparePage() {
 
   // chỉ những khía cạnh có dữ liệu ở ít nhất một chi nhánh, theo thứ tự cố định
   const aspects = Object.keys(ASPECT_LABEL).filter((a) => data.overall.aspects[a]?.mentions);
-  const worse = (r: Rate | undefined, base: Rate | undefined) =>
-    !!r && base?.negative_rate != null && r.mentions >= MIN_MENTIONS && surelyWorse(r, base.negative_rate);
-
-  const cell = (r: Rate | undefined, base: Rate | undefined) =>
-    !r?.mentions ? (
-      <span className="text-muted">—</span>
-    ) : (
-      <>
-        <span className={worse(r, base) ? "font-semibold text-negative" : ""}>{formatNum((r.negative_rate ?? 0) * 100, 0)}%</span>
-        <span className="block text-xs text-muted">{r.mentions} lượt</span>
-      </>
-    );
 
   return (
     <div>
       <h1 className="title">So sánh chi nhánh</h1>
       <p className="mt-1 text-[15px] text-muted">
-        Tỉ lệ đánh giá tiêu cực {data.days} ngày qua. Chữ đỏ đậm: chắc chắn tệ hơn mức chung của mọi chi nhánh (cả khoảng tin cậy 95% nằm trên mức chung, từ {MIN_MENTIONS} lượt nhắc trở lên).
+        Tỉ lệ đánh giá tiêu cực {data.days} ngày qua, đặt các chi nhánh cạnh nhau.
       </p>
 
       <CompareCharts data={data} aspects={aspects} />
 
       <h2 className="heading mt-8 mb-2">Bảng số liệu</h2>
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="num w-full min-w-[640px] text-sm">
-          <thead className="text-xs text-muted">
-            <tr>
-              <th className="sticky left-0 bg-surface px-4 py-2.5 text-left font-normal">Chi nhánh</th>
-              <th className="px-3 py-2.5 text-right font-normal">Đánh giá</th>
-              <th className="px-3 py-2.5 text-right font-normal">Tiêu cực</th>
-              {aspects.map((a) => <th key={a} className="px-3 py-2.5 text-right font-normal">{ASPECT_LABEL[a]}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {data.stores.map((s) => (
-              <tr key={s.id} className="border-t border-rule">
-                <th scope="row" className="sticky left-0 bg-surface px-4 py-3 text-left font-medium">
-                  <button className="tap cursor-pointer text-left hover:underline" onClick={() => select(s.id)}
-                    title="Chọn chi nhánh này ở thanh trên">
-                    {s.name}
-                  </button>
-                </th>
-                <td className="px-3 py-3 text-right">{s.mentions}</td>
-                <td className="px-3 py-3 text-right">{cell(s, data.overall)}</td>
-                {aspects.map((a) => <td key={a} className="px-3 py-3 text-right align-top">{cell(s.aspects[a], data.overall.aspects[a])}</td>)}
-              </tr>
-            ))}
-            <tr className="border-t-2 border-border bg-raised">
-              <th scope="row" className="sticky left-0 bg-raised px-4 py-3 text-left font-medium">Chung</th>
-              <td className="px-3 py-3 text-right">{data.overall.mentions}</td>
-              <td className="px-3 py-3 text-right">{cell(data.overall, undefined)}</td>
-              {aspects.map((a) => <td key={a} className="px-3 py-3 text-right align-top">{cell(data.overall.aspects[a], undefined)}</td>)}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <CompareTable data={data} aspects={aspects} onSelect={select} />
     </div>
   );
 }
 
 const pctOf = (r: Rate | undefined) => (r?.negative_rate == null ? null : Math.round(r.negative_rate * 1000) / 10);
-const ci = (r: Rate) => wilson(Math.round((r.negative_rate ?? 0) * r.mentions), r.mentions); // khoảng tin cậy 95% của tỉ lệ chê
-const ciText = (r: Rate) => ci(r).map((x) => formatNum(x * 100, 0)).join("–") + "%";
-// tệ hơn mức chung một cách chắc chắn: cả khoảng tin cậy nằm trên mức chung, không chỉ con số cao hơn
-const surelyWorse = (r: Rate, base: number) => r.mentions > 0 && ci(r)[0] > base;
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // tên quán do người dùng đặt
 const color = (i: number) => SERIES[i % SERIES.length]; // màu theo thứ tự quán trong danh sách, không theo hạng
 
@@ -166,7 +116,28 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
     })),
   }), [data, aspects]);
 
+  // quán × khía cạnh × tỉ lệ chê: nhìn một hình thấy quán nào yếu ở khía cạnh nào
+  const grouped3d = useMemo<EOption>(() => ({
+    tooltip: { ...TOOLTIP, formatter: (p: { value: number[] }) => {
+      const s = data.stores[p.value[1]], r = s.aspects[aspects[p.value[0]]];
+      return `<b>${esc(s.name)}</b><br/>${ASPECT_LABEL[aspects[p.value[0]]]}: chê ${formatNum(pctOf(r) ?? 0)}% trên ${r.mentions} lượt nhắc<br/>Khoảng tin cậy 95%: ${ciText(r)}`;
+    } },
+    visualMap: levelLegend3D(2),
+    grid3D: scene3D(Math.max(70, aspects.length * 18), Math.max(30, data.stores.length * 20), 0.88), // khung rộng cả trang nên đưa máy quay lại gần
+    xAxis3D: { type: "category", data: aspects.map((a) => ASPECT_LABEL[a]), name: "" },
+    yAxis3D: { type: "category", data: data.stores.map((s) => (s.name.length > 18 ? `${s.name.slice(0, 17)}…` : s.name)), name: "" },
+    zAxis3D: { type: "value", min: 0, max: 100, name: "", axisLabel: { formatter: "{value}%" } },
+    series: [{
+      ...BAR3D, barSize: 12,
+      data: data.stores.flatMap((s, y) => aspects.flatMap((a, x) => {
+        const r = s.aspects[a];
+        return r && r.mentions >= MIN_MENTIONS ? [{ value: [x, y, pctOf(r) ?? 0] }] : [];
+      })),
+    }],
+  }), [data, aspects]);
+
   const worst = ranked[0];
+  const groupedLabel = aspects.map((a) => `${ASPECT_LABEL[a]}: ${data.stores.map((s) => `${s.name} ${pctOf(s.aspects[a]) ?? "chưa có"}%`).join(", ")}`).join("; ");
   return (
     <div className="mt-5 space-y-6">
       <div className="grid gap-6 xl:grid-cols-2">
@@ -188,9 +159,8 @@ function CompareCharts({ data, aspects }: { data: Compare; aspects: string[] }) 
       </div>
       <section className="panel px-5 pt-4 pb-3">
         <h2 className="heading">Tỉ lệ chê từng khía cạnh, theo quán</h2>
-        <p className="text-xs text-muted">Cột nhạt: dưới {MIN_MENTIONS} lượt nhắc, tỉ lệ chưa đáng tin</p>
-        <EChart option={grouped} height={300}
-          label={aspects.map((a) => `${ASPECT_LABEL[a]}: ${data.stores.map((s) => `${s.name} ${pctOf(s.aspects[a]) ?? "chưa có"}%`).join(", ")}`).join("; ")} />
+        <p className="mb-2 text-xs text-muted">Cột càng cao, càng đỏ thì tỉ lệ chê càng lớn. Dưới {MIN_MENTIONS} lượt nhắc: bản 3D không vẽ, bản 2D vẽ nhạt vì tỉ lệ chưa đáng tin.</p>
+        <Chart3D option={grouped3d} height={420} label={groupedLabel} flat={<EChart option={grouped} height={300} label={groupedLabel} />} />
       </section>
     </div>
   );

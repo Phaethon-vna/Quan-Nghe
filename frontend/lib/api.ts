@@ -60,7 +60,10 @@ export type Summary = {
   sentiment: Counts;
   rated: number;
   avg_rating: number | null;
-  trend: ({ week_start: string; sources: Record<string, number>; rated: number; avg_rating: number | null } & Counts)[];
+  trend: ({
+    week_start: string; sources: Record<string, number>; rated: number; avg_rating: number | null;
+    aspects: Record<string, { mentions: number; negative: number }>;
+  } & Counts)[];
   aspects: AspectRow[];
   complaints: { phrase: string; count: number }[];
   open_complaints: number;

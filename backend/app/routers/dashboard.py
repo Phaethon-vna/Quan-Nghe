@@ -58,6 +58,7 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
     trend = defaultdict(Counter)
     week_sources = defaultdict(Counter)  # google | qr | csv | manual theo tuần: góp ý đến từ đâu
     week_ratings = defaultdict(list)  # điểm sao theo tuần: chủ quán quen nhìn sao Google hơn tỉ lệ chê
+    week_aspects = defaultdict(lambda: defaultdict(Counter))  # tuần -> khía cạnh -> cảm xúc: vấn đề bắt đầu từ khi nào
     aspects = defaultdict(Counter)
     latest_negative = {}  # aspect -> nội dung review tiêu cực mới nhất, để chủ quán đọc lời khách
     for r in sorted(analyzed, key=lambda r: r.created_at, reverse=True):
@@ -69,6 +70,7 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
             week_ratings[monday].append(r.rating)
         for a in r.aspects:
             aspects[a.aspect][a.sentiment] += 1
+            week_aspects[monday][a.aspect][a.sentiment] += 1
             if a.sentiment == "negative":
                 latest_negative.setdefault(a.aspect, {"content": r.content, "created_at": as_utc(r.created_at)})
 
@@ -105,6 +107,7 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
         "rating_dist": [ratings.count(n) for n in range(1, 6)],  # số lượt 1★..5★
         "previous": previous,
         "trend": [{"week_start": w, **row(c), "sources": dict(week_sources[w]), "rated": len(week_ratings[w]),
+                   "aspects": {a: {"mentions": sum(s.values()), "negative": s["negative"]} for a, s in week_aspects[w].items()},
                    "avg_rating": round(sum(week_ratings[w]) / len(week_ratings[w]), 2) if week_ratings[w] else None}
                   for w, c in sorted(trend.items())],
         "aspects": sorted(aspect_rows, key=lambda x: x["total"], reverse=True),

@@ -6,6 +6,7 @@ import { useNegativeAlert } from "@/components/negative-alert";
 import { useStores } from "@/components/store-context";
 import { api, can, type Action, type Anomalies, type AspectRow, type Review, type Summary } from "@/lib/api";
 import { ActionsPanel, TimeHeatmap } from "./followup";
+import { AspectWeekChart } from "./aspect-week";
 import { AspectChart, ComplaintChart, Kpis, MoodCard, SourceChart, TrendChart } from "./charts";
 import { ASPECT_LABEL, formatDate, SOURCE_LABEL } from "@/lib/labels";
 import Link from "next/link";
@@ -124,6 +125,7 @@ export default function DashboardPage() {
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-6">
             <Kpis data={data} rangeLabel={rangeLabel} />
+            <AspectWeekChart data={data} />
             <AspectChart aspects={aspects} since={data.since} />
             <MoodCard data={data} />
             <TrendChart data={data} actions={actions} />
