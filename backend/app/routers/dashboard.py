@@ -9,7 +9,7 @@ from ..db import get_db
 from ..models import Review, Store, counted
 from ..security import staff_store
 from ..services import anomaly
-from ..services.nlp import complaint_phrases
+from ..services.nlp import complaint_clauses, complaint_phrases
 from ..timeutil import VN, as_utc, vn_date, vn_day_start
 
 router = APIRouter(prefix="/stores/{store_id}/dashboard", tags=["dashboard"])
@@ -17,6 +17,9 @@ router = APIRouter(prefix="/stores/{store_id}/dashboard", tags=["dashboard"])
 SENTIMENTS = ("positive", "neutral", "negative")
 # khung giờ trong ngày (giờ VN) cho bảng "khách chê vào lúc nào"; giờ ngoài các khung là Khuya
 SLOTS = [("Sáng", 6, 11), ("Trưa", 11, 14), ("Chiều", 14, 18), ("Tối", 18, 22), ("Khuya", 22, 6)]
+
+
+MAX_QUOTES = 12  # số lời chê gần nhất của mỗi khía cạnh được xem xét để trích
 
 
 def is_complaint(r: Review) -> bool:
@@ -40,6 +43,15 @@ def by_time(analyzed: list[Review]) -> dict:
     return {"total": len(qr), "slots": [f"{name} {a}–{b}h" for name, a, b in SLOTS], "cells": cells}
 
 
+def _quote(aspect: str, quotes: list[dict], brief: bool) -> dict:
+    """Lời chê mới nhất có chỉ ra được vế câu chê khía cạnh này (để in đậm). Model có thể chấm nhầm một review,
+    ví dụ gắn "chê giá" cho câu đang khen giá: lời trích như vậy làm chủ quán đọc mà không thấy vấn đề ở đâu."""
+    for quote in [] if brief else quotes:
+        if marks := complaint_clauses(quote["content"], aspect):
+            return {**quote, "highlights": marks}
+    return {**quotes[0], "highlights": []}
+
+
 @router.get("")
 def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
             store: Store = Depends(staff_store), db: Session = Depends(get_db)):
@@ -60,7 +72,7 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
     week_ratings = defaultdict(list)  # điểm sao theo tuần: chủ quán quen nhìn sao Google hơn tỉ lệ chê
     week_aspects = defaultdict(lambda: defaultdict(Counter))  # tuần -> khía cạnh -> cảm xúc: vấn đề bắt đầu từ khi nào
     aspects = defaultdict(Counter)
-    latest_negative = {}  # aspect -> nội dung review tiêu cực mới nhất, để chủ quán đọc lời khách
+    negatives = defaultdict(list)  # aspect -> vài lời chê mới nhất, để chủ quán đọc lời khách
     flow = Counter()  # (nguồn, khía cạnh bị chê, trạng thái xử lý) -> số lượt chê
     for r in sorted(analyzed, key=lambda r: r.created_at, reverse=True):
         day = vn_date(r.created_at)  # tuần bắt đầu thứ Hai theo giờ VN
@@ -73,7 +85,8 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
             aspects[a.aspect][a.sentiment] += 1
             week_aspects[monday][a.aspect][a.sentiment] += 1
             if a.sentiment == "negative":
-                latest_negative.setdefault(a.aspect, {"content": r.content, "created_at": as_utc(r.created_at)})
+                if len(negatives[a.aspect]) < MAX_QUOTES:
+                    negatives[a.aspect].append({"content": r.content, "created_at": as_utc(r.created_at)})
                 flow[r.source, a.aspect, r.status or "todo"] += 1
 
     def row(counter):
@@ -97,6 +110,7 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
                     "sentiment": row(Counter(r.analysis.sentiment for r in prev if r.analysis)),
                     "avg_rating": round(sum(prev_rated) / len(prev_rated), 2) if prev_rated else None,
                     "rating_dist": [prev_rated.count(n) for n in range(1, 6)]}  # để frontend biết chênh điểm sao có rõ không
+    latest_negative = {a: _quote(a, quotes, brief) for a, quotes in negatives.items()}
     aspect_rows = [{"aspect": a, **row(c), "total": sum(c.values()), "latest_negative": latest_negative.get(a)}
                    for a, c in aspects.items()]
     return {

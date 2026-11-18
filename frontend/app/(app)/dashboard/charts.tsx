@@ -15,6 +15,20 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const pct1 = (n: number, d: number) => (d ? (n / d) * 100 : 0);
 const ORDER = ["negative", "neutral", "positive"] as const; // chê | trung lập | khen, đúng thứ tự đọc của các thanh
 
+// lời khách với đúng vế câu chê được in đậm, phần còn lại nhạt đi để mắt vào thẳng vấn đề
+function Quote({ text, marks }: { text: string; marks: string[] }) {
+  const parts: React.ReactNode[] = [];
+  let at = 0;
+  for (const m of marks) {
+    const i = text.indexOf(m, at);
+    if (i < 0) continue;
+    parts.push(text.slice(at, i), <b key={i} className="font-semibold text-ink">{m}</b>);
+    at = i + m.length;
+  }
+  parts.push(text.slice(at));
+  return <span className={`hand ${at ? "text-muted" : ""}`}>{parts}</span>;
+}
+
 /* ---------- 1. Chỉ số chính, có so với kỳ trước ---------- */
 
 // mũi tên và màu theo tốt/xấu: tỉ lệ tiêu cực tăng là xấu (đỏ), tỉ lệ tích cực tăng là tốt (xanh lá).
@@ -152,7 +166,9 @@ export function AspectChart({ aspects, since }: { aspects: AspectRow[]; since: s
         ...TOOLTIP, trigger: "axis", axisPointer: { type: "shadow", shadowStyle: { color: "rgba(19,20,22,0.04)" } }, // taste-skill-ignore: dải tô cột đang rê chuột, không phải đổ bóng
         formatter: (ps: { dataIndex: number }[]) => {
           const a = aspects[ps[0].dataIndex];
-          const q = a.latest_negative ? `<div style="margin-top:6px;max-width:280px;white-space:normal;font-style:italic;color:#5d5f60">“${esc(a.latest_negative.content.slice(0, 140))}”</div>` : "";
+          const quote = a.latest_negative && a.latest_negative.highlights.reduce(
+            (html, m) => html.replace(esc(m), () => `<b style="color:#131416">${esc(m)}</b>`), esc(a.latest_negative.content.slice(0, 140)));
+          const q = quote ? `<div style="margin-top:6px;max-width:280px;white-space:normal;font-style:italic;color:#5d5f60">“${quote}”</div>` : "";
           // khoảng tin cậy 95%: với ít lượt nhắc, tỉ lệ thật có thể khác xa con số đang thấy
           const [lo, hi] = wilson(a.negative, a.total).map((x) => Math.round(x * 100));
           return `<b>${ASPECT_LABEL[a.aspect] ?? a.aspect}</b> · ${a.total} lượt nhắc<br/>`
@@ -202,7 +218,7 @@ export function AspectChart({ aspects, since }: { aspects: AspectRow[]; since: s
           {quotes.map((a) => (
             <li key={a.aspect} className="truncate text-sm">
               <span className="font-medium">{ASPECT_LABEL[a.aspect] ?? a.aspect}:</span>{" "}
-              <span className="hand">{a.latest_negative!.content}</span>{" "}
+              <Quote text={a.latest_negative!.content} marks={a.latest_negative!.highlights} />{" "}
               <span className="text-xs whitespace-nowrap text-muted">· {formatDate(a.latest_negative!.created_at)}</span>
             </li>
           ))}

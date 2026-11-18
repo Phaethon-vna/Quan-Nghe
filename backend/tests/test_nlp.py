@@ -52,3 +52,15 @@ def test_complaint_phrases_only_name_real_problems():
     # cụm dài rõ nghĩa hơn được giữ thay cho từ chung chung
     rude = ["Nhân viên thái độ khó chịu", "Nhân viên thái độ khó chịu quá", "Thái độ khó chịu"]
     assert complaint_phrases(rude)[0]["phrase"] in ("nhân viên thái độ khó chịu", "thái độ khó chịu")
+
+
+def test_complaint_clauses_point_at_the_problem():
+    from app.services.nlp import complaint_clauses
+
+    text = "Sáng thứ Bảy đi cùng gia đình, nhân viên lơ là khách, giá rẻ so với chất lượng, quán hơi ồn."
+    assert complaint_clauses(text, "service") == ["nhân viên lơ là khách"]
+    assert complaint_clauses(text, "ambience") == ["quán hơi ồn"]
+    assert complaint_clauses(text, "price") == []  # vế về giá đang khen, không in đậm
+    assert complaint_clauses("Phục vụ chậm, đợi lâu quá", "service") == ["Phục vụ chậm", "đợi lâu quá"]  # giữ nguyên chữ hoa của khách
+    assert complaint_clauses("Trưa nay dẫn con đi ăn, thịt bò bị hôi", "food") == ["thịt bò bị hôi"]  # bỏ vế chỉ kể hoàn cảnh
+    assert complaint_clauses("Phở hơi nhạt, trà đá dở", "food") == ["Phở hơi nhạt"]  # đồ uống không tính vào món ăn

@@ -50,7 +50,7 @@ type Counts = Record<Sentiment, number>;
 export type AspectRow = {
   aspect: string;
   total: number;
-  latest_negative: { content: string; created_at: string } | null;
+  latest_negative: { content: string; created_at: string; highlights: string[] } | null;
 } & Counts;
 
 export type Summary = {

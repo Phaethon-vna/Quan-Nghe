@@ -32,6 +32,7 @@ def test_qr_review_is_analyzed_and_on_dashboard(client):
     assert dash["avg_rating"] == 3 and dash["rated"] == 1
     service = next(a for a in dash["aspects"] if a["aspect"] == "service")
     assert service["latest_negative"]["content"] == "Phở ngon nhưng phục vụ chậm"
+    assert service["latest_negative"]["highlights"] == ["phục vụ chậm"]  # in đậm đúng vế chê, không in đậm "Phở ngon"
     assert dash["trend"][0]["neutral"] == 1  # "ngon" và "chậm" bù nhau
     assert (dash["trend"][0]["avg_rating"], dash["trend"][0]["rated"]) == (3, 1)
 
@@ -203,6 +204,14 @@ def test_fix_aspect_label(client):
     staff = auth_headers(client, "staff@test.vn")
     client.post(f"/stores/{store['id']}/members", json={"email": "staff@test.vn", "role": "staff"}, headers=h)
     assert client.put(f"{base}/{rid}/aspects/food", json={"sentiment": "positive"}, headers=staff).status_code == 403
+
+
+def test_quote_skips_review_that_does_not_show_the_complaint():
+    from app.routers import dashboard
+
+    quotes = [{"content": "Giá rẻ so với chất lượng"}, {"content": "Giá hơi cao"}]  # model gắn nhầm "chê giá" cho câu mới nhất
+    assert dashboard._quote("price", quotes, brief=False) == {"content": "Giá hơi cao", "highlights": ["Giá hơi cao"]}
+    assert dashboard._quote("price", quotes[:1], brief=False) == {"content": "Giá rẻ so với chất lượng", "highlights": []}
 
 
 def test_search_and_complaint_phrases(client):

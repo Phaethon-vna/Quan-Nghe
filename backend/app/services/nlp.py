@@ -210,6 +210,21 @@ def complaint_phrases(texts: list[str], top: int = 8) -> list[dict]:
     return [{"phrase": p, "count": n} for p, n in kept[:top]]
 
 
+_DRINK_RE = _pattern(["trà", "trà đá", "cà phê", "cafe", "nước ngọt", "nước chanh", "nước uống", "sinh tố", "bia", "đồ uống"])
+
+
+def complaint_clauses(text: str, aspect: str) -> list[str]:
+    """Các vế câu chê đúng khía cạnh này, giữ nguyên chữ của khách để in đậm trong lời trích."""
+    parts = [c.strip() for c in re.split(_CLAUSE_SPLIT.pattern, text, flags=re.IGNORECASE) if c.strip()]
+    about = [(raw, n) for raw in parts if (cue := _CUE_RE.get(aspect)) and (cue.search(n := normalize(raw))
+                                                                         or (aspect == "price" and _MONEY_RE.search(n)))
+             and not (aspect == "food" and _DRINK_RE.search(n))]  # "dở" là từ của món ăn, nhưng "trà đá dở" là chuyện đồ uống
+    unsure = _negative_clauses([n for _, n in about if _clause_score(n) == 0])
+    found = [raw for raw, n in about if _clause_score(n) < 0 or n in unsure]
+    # model chê khía cạnh này nhưng không chấm được riêng vế nào: lấy vế nhắc tới nó, trừ vế chỉ kể hoàn cảnh
+    return found or [raw for raw, n in about if _clause_score(n) == 0 and not _CONTEXT_RE.search(n)][:1]
+
+
 def _label(score: int) -> str:
     return "positive" if score > 0 else "negative" if score < 0 else "neutral"
 
