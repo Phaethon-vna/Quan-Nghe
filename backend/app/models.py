@@ -71,8 +71,6 @@ class Review(Base):
     status_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # góp ý qua QR: các ô "Chọn nhanh" khách bấm (mã trong labels.QUICK_TAGS); content chỉ là chữ khách tự gõ, có thể rỗng
     quick_tags: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
-    # khách chê nặng để lại số chờ quán gọi; xóa khi lời chê được đánh dấu đã xử lý, chỉ chủ quán và quản lý xem được
-    contact_phone: Mapped[str | None] = mapped_column(String(20))
 
     analysis: Mapped["ReviewAnalysis | None"] = relationship(cascade="all, delete-orphan", lazy="selectin")
     aspects: Mapped[list["ReviewAspect"]] = relationship(cascade="all, delete-orphan", lazy="selectin")

@@ -131,9 +131,6 @@ class ReviewIn(BaseModel):
     rating: int | None = Field(default=None, ge=1, le=5)
     author: str | None = Field(default=None, max_length=200)
     quick_tags: list[str] = Field(default_factory=list, max_length=6)
-    contact_phone: str | None = Field(default=None, max_length=30)
-
-    _phone = field_validator("contact_phone")(normalize_phone)
 
     @field_validator("quick_tags")
     @classmethod
@@ -189,8 +186,6 @@ class ReviewOut(BaseModel):
     status: str | None
     status_note: str | None
     quick_tag_labels: list[str]
-    contact_phone: str | None  # nhân viên nhận None (xem has_contact)
-    has_contact: bool = False
     analysis: AnalysisOut | None
     aspects: list[AspectOut]
 

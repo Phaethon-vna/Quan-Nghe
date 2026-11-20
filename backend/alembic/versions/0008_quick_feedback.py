@@ -1,4 +1,4 @@
-"""quick feedback tags, customer callback phone, store zalo
+"""quick feedback tags, store manager phone
 
 Revision ID: 0008
 Revises: 0007
@@ -17,7 +17,6 @@ depends_on = None
 def upgrade():
     with op.batch_alter_table('reviews', schema=None) as batch_op:
         batch_op.add_column(sa.Column('quick_tags', sa.JSON(), nullable=True))
-        batch_op.add_column(sa.Column('contact_phone', sa.String(length=20), nullable=True))
     with op.batch_alter_table('stores', schema=None) as batch_op:
         batch_op.add_column(sa.Column('zalo_phone', sa.String(length=20), nullable=True))
 
@@ -26,5 +25,4 @@ def downgrade():
     with op.batch_alter_table('stores', schema=None) as batch_op:
         batch_op.drop_column('zalo_phone')
     with op.batch_alter_table('reviews', schema=None) as batch_op:
-        batch_op.drop_column('contact_phone')
         batch_op.drop_column('quick_tags')

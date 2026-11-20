@@ -35,7 +35,7 @@ export default function PublicReviewPage() {
   const catalog = store?.quick_tags ?? [];
   const chosen = Object.values(tags);
   const complaints = catalog.filter((t) => chosen.includes(t.id) && t.sentiment === "negative").length;
-  // chê nặng: hỏi số để quán gọi lại, và trang cảm ơn chỉ cách nhắn Zalo cho quản lý
+  // chê nặng: hiện số quản lý để khách gọi hoặc nhắn Zalo ngay
   const serious = (rating > 0 && rating <= 2) || complaints >= 2;
   const aspects = [...new Set(catalog.map((t) => t.aspect))];
 

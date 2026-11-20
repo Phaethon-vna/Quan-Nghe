@@ -2,7 +2,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -131,9 +131,6 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
         "complaint_flow": [{"source": s, "aspect": a, "status": st, "count": n} for (s, a, st), n in flow.items()],
         "open_complaints": sum(1 for r in analyzed if r.status != "done" and is_complaint(r)),  # lời chê chưa xử lý xong
         "by_time": by_time(analyzed),
-        # khách chê nặng đang chờ quán gọi lại (số bị xóa khi xử lý xong), tính mọi thời điểm vì việc này không chờ được
-        "callbacks": db.scalar(select(func.count()).select_from(Review).where(
-            Review.store_id == store.id, Review.contact_phone.is_not(None), counted())),
     }
 
 

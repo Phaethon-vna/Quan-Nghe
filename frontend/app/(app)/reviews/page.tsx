@@ -16,7 +16,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const PAGE = 50;
 const TABS = [["", "Tất cả"], ["negative", SENTIMENT_LABEL.negative], ["neutral", SENTIMENT_LABEL.neutral], ["positive", SENTIMENT_LABEL.positive]];
-const FILTERS = ["q", "complaint", "status", "callback", "aspect", "source", "replied", "spam", "hidden", "date_from", "date_to"] as const;
+const FILTERS = ["q", "complaint", "status", "aspect", "source", "replied", "spam", "hidden", "date_from", "date_to"] as const;
 
 export default function ReviewsPage() {
   return (
@@ -124,7 +124,6 @@ function Reviews() {
         {select("source", "Nguồn", SOURCE_LABEL)}
         {select("replied", "Phản hồi", { false: "Chưa trả lời", true: "Đã trả lời" })}
         {select("status", "Xử lý", { open: "Chưa xong", todo: "Chưa xử lý", doing: "Đang xử lý", done: "Đã xử lý" })}
-        {select("callback", "Gọi lại", { true: "Khách chờ gọi lại" })}
         {select("spam", "Spam", { true: "Nghi spam", false: "Không nghi spam" })}
         {select("hidden", "Thống kê", { false: "Đang tính", true: "Đã ẩn" })}
         {/* khoảng ngày xuống hàng cùng nhau, chữ "Từ" không bị bỏ lại cuối hàng trên */}
@@ -176,14 +175,6 @@ function Reviews() {
                   {r.quick_tag_labels.length > 0 && (
                     <p className="mt-1 flex flex-wrap gap-1.5" aria-label="Khách chọn nhanh">
                       {r.quick_tag_labels.map((t) => <span key={t} className="rounded-full border border-border px-2 py-px text-xs text-ink">{t}</span>)}
-                    </p>
-                  )}
-                  {r.has_contact && (
-                    <p className="mt-1.5 text-sm">
-                      <span className="sign mr-2">Chờ gọi lại</span>
-                      {r.contact_phone
-                        ? <a href={`tel:${r.contact_phone}`} className="tap num font-medium text-accent hover:underline">Gọi {r.contact_phone}</a>
-                        : <span className="text-muted">Khách có để lại số, chủ quán hoặc quản lý xem được</span>}
                     </p>
                   )}
                   {(r.spam_reasons || r.hidden) && (

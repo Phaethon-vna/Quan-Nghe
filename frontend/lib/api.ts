@@ -44,8 +44,6 @@ export type Review = {
   status: "doing" | "done" | null; // null = lời chê chưa xử lý
   status_note: string | null;
   quick_tag_labels: string[]; // các ô "Chọn nhanh" khách bấm trên form QR
-  contact_phone: string | null; // chỉ chủ quán và quản lý nhận được số
-  has_contact: boolean; // khách có để lại số chờ gọi lại
   analysis: { sentiment: Sentiment; confidence: number } | null;
   aspects: { aspect: string; sentiment: Sentiment; corrected: boolean }[];
 };
@@ -71,7 +69,6 @@ export type Summary = {
   aspects: AspectRow[];
   complaints: { phrase: string; count: number }[];
   open_complaints: number;
-  callbacks: number; // khách để lại số chờ quán gọi lại
   rating_dist: number[]; // số lượt 1★..5★
   complaint_flow: { source: string; aspect: string; status: "todo" | "doing" | "done"; count: number }[];
   // cùng độ dài ngay trước khoảng đang xem; null khi xem toàn bộ lịch sử
