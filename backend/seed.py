@@ -127,7 +127,7 @@ def main(reset: bool):
             db.add(user)
             db.flush()
         ids = []
-        for slug, name, rate, per_day, actions in STORES:
+        for n, (slug, name, rate, per_day, actions) in enumerate(STORES, 1):
             old = db.scalar(select(Store).where(Store.slug == slug))
             if old and not reset:
                 print(f"Đã có {name}, bỏ qua (thêm --reset để tạo lại).")
@@ -137,7 +137,9 @@ def main(reset: bool):
                     sys.exit(f"Quán {slug} không phải của {EMAIL}, không xóa.")
                 db.delete(old)
                 db.flush()
-            store = Store(name=name, slug=slug, members=[StoreMember(user_id=user.id, role="owner")])
+            # số quản lý mẫu cho khung "Gọi / Nhắn Zalo" trên form góp ý; thay bằng số thật trước khi demo
+            store = Store(name=name, slug=slug, zalo_phone=f"090000000{n}",
+                          members=[StoreMember(user_id=user.id, role="owner")])
             db.add(store)
             db.flush()
             reviews = make_reviews(rng, store, rate, per_day, now)

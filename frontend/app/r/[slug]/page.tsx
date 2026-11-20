@@ -155,9 +155,9 @@ export default function PublicReviewPage() {
               <p id="content-hint" className="mt-1 text-xs text-muted">Món ăn, phục vụ, giá cả, không gian…</p>
             </div>
 
-            {serious && store.zalo_phone && (
+            {store.zalo_phone && (
               <section aria-label="Liên hệ quản lý" className="mt-6 rounded-lg border border-border bg-surface p-4">
-                <p className="text-[15px] font-medium text-ink">Muốn quán xử lý ngay?</p>
+                <p className="text-[15px] font-medium text-ink">Cần quán hỗ trợ ngay?</p>
                 <p className="mt-1 text-sm text-muted">Gọi hoặc nhắn Zalo cho quản lý quán:</p>
                 <p className="num mt-2 text-[22px] font-semibold tracking-wide text-ink">{formatPhone(store.zalo_phone)}</p>
                 <div className="mt-3 grid grid-cols-2 gap-2">
