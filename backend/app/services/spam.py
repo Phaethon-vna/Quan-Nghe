@@ -99,7 +99,7 @@ def flag_reviews(db: Session, reviews: list[Review]) -> None:
 
 def _flag_one(db: Session, r: Review, pool: list[Review], same: dict, span: timedelta) -> None:
     created = as_utc(r.created_at)
-    if is_gibberish(r.content):
+    if r.content.strip() and is_gibberish(r.content):  # rỗng: khách chỉ bấm "Chọn nhanh", không phải rác
         _add(r, "gibberish")
     if len(pool) <= NEAR_LIMIT:
         candidates = [o for o in pool if is_near_duplicate(r.content, o.content)]

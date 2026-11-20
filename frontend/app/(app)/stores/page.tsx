@@ -166,8 +166,43 @@ function QrPanel({ store, origin }: { store: Store; origin: string }) {
           <button type="button" className="btn btn-primary" onClick={download}>Tải mã QR (PNG)</button>
           <a href={url} target="_blank" rel="noreferrer" className="btn">Mở form <ExternalLink aria-hidden strokeWidth={1.75} className="size-3.5" /></a>
         </div>
+        {store.role === "owner" && <ZaloSetting key={store.id} store={store} />}
       </div>
     </div>
+  );
+}
+
+// Số Zalo hiện trên trang cảm ơn khi khách chê nặng, để khách nhắn thẳng cho quản lý
+function ZaloSetting({ store }: { store: Store }) {
+  const { reload } = useStores();
+  const [phone, setPhone] = useState(store.zalo_phone ?? "");
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setStatus(null);
+    try {
+      await api(`/stores/${store.id}/contact`, json("PUT", { zalo_phone: phone.trim() || null }));
+      await reload();
+      setStatus({ ok: true, text: phone.trim() ? "Đã lưu số Zalo." : "Đã bỏ số Zalo." });
+    } catch (err) {
+      setStatus({ ok: false, text: (err as Error).message });
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-6 border-t border-rule pt-5">
+      <label htmlFor={`zalo-${store.id}`} className="label">Số Zalo nhận phản ánh</label>
+      <div className="flex gap-2">
+        <input id={`zalo-${store.id}`} type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)}
+          placeholder="09xx xxx xxx" className="input min-w-0 flex-1 md:h-9" aria-describedby={`zalo-hint-${store.id}`} />
+        <button className="btn">Lưu</button>
+      </div>
+      <p id={`zalo-hint-${store.id}`} className="mt-2 text-sm text-muted">
+        Khi khách chê nặng, trang cảm ơn hiện số này để khách nhắn Zalo cho quản lý. Số này công khai với ai mở form góp ý, nên dùng số dành cho việc của quán.
+      </p>
+      {status && <p role={status.ok ? "status" : "alert"} className={`mt-1 text-sm ${status.ok ? "text-positive" : "text-negative"}`}>{status.text}</p>}
+    </form>
   );
 }
 

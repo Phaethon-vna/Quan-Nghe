@@ -1,8 +1,22 @@
+import re
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
+from .labels import QUICK_TAG_BY_ID
 from .timeutil import as_utc
+
+
+def normalize_phone(value: str | None) -> str | None:
+    """Số Việt Nam dạng 0xxxxxxxxx; nhận cả +84 và dấu cách, chấm, gạch. Trống thì None."""
+    if not value or not value.strip():
+        return None
+    digits = re.sub(r"[\s.\-()]", "", value)
+    if digits.startswith("+84"):
+        digits = "0" + digits[3:]
+    if not re.fullmatch(r"0\d{9,10}", digits):
+        raise ValueError("Số điện thoại chưa đúng, ví dụ 0912345678")
+    return digits
 
 
 class UserCreate(BaseModel):
@@ -39,6 +53,7 @@ class StoreOut(StoreIn):
     id: int
     report_email: str | None
     weekly_report: bool
+    zalo_phone: str | None
     role: str  # vai trò của người đang xem
 
 
@@ -102,12 +117,40 @@ class PublicStore(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     name: str
     slug: str
+    zalo_phone: str | None
+
+
+class ContactSettings(BaseModel):
+    zalo_phone: str | None = Field(default=None, max_length=30)
+
+    _phone = field_validator("zalo_phone")(normalize_phone)
 
 
 class ReviewIn(BaseModel):
-    content: str = Field(min_length=2, max_length=2000)
+    content: str = Field(default="", max_length=2000)
     rating: int | None = Field(default=None, ge=1, le=5)
     author: str | None = Field(default=None, max_length=200)
+    quick_tags: list[str] = Field(default_factory=list, max_length=6)
+    contact_phone: str | None = Field(default=None, max_length=30)
+
+    _phone = field_validator("contact_phone")(normalize_phone)
+
+    @field_validator("quick_tags")
+    @classmethod
+    def _tags(cls, tags: list[str]) -> list[str]:
+        if unknown := [t for t in tags if t not in QUICK_TAG_BY_ID]:
+            raise ValueError(f"Không có lựa chọn {unknown[0]}")
+        aspects = [QUICK_TAG_BY_ID[t][1] for t in tags]
+        if len(set(aspects)) != len(aspects):
+            raise ValueError("Mỗi khía cạnh chỉ chọn một ô")
+        return tags
+
+    @model_validator(mode="after")
+    def _something_to_say(self):
+        self.content = self.content.strip()
+        if len(self.content) < 2 and not self.quick_tags:
+            raise ValueError("Viết vài chữ góp ý hoặc chọn nhanh ít nhất một ô")
+        return self
 
 
 class DemoIn(BaseModel):
@@ -145,6 +188,9 @@ class ReviewOut(BaseModel):
     hidden: bool
     status: str | None
     status_note: str | None
+    quick_tag_labels: list[str]
+    contact_phone: str | None  # nhân viên nhận None (xem has_contact)
+    has_contact: bool = False
     analysis: AnalysisOut | None
     aspects: list[AspectOut]
 

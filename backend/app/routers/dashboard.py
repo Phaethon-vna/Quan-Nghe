@@ -2,7 +2,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -86,13 +86,13 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
             week_aspects[monday][a.aspect][a.sentiment] += 1
             if a.sentiment == "negative":
                 if len(negatives[a.aspect]) < MAX_QUOTES:
-                    negatives[a.aspect].append({"content": r.content, "created_at": as_utc(r.created_at)})
+                    negatives[a.aspect].append({"content": r.text, "created_at": as_utc(r.created_at)})
                 flow[r.source, a.aspect, r.status or "todo"] += 1
 
     def row(counter):
         return {s: counter[s] for s in SENTIMENTS}
 
-    complaints = [r.content for r in sorted(analyzed, key=lambda r: r.created_at, reverse=True) if is_complaint(r)]
+    complaints = [r.text for r in sorted(analyzed, key=lambda r: r.created_at, reverse=True) if is_complaint(r)]
     # shortcut: tách từ ~3ms/review nên chỉ tìm cụm trong 200 review chê gần nhất; cần cả lịch sử thì tính sẵn khi phân tích.
     # Số hiển thị đếm lại đúng như trang Đánh giá lọc (?q=cụm&complaint=true): review có lời chê chứa cụm đó, bấm vào ra đúng số ấy
     lowered = [c.lower() for c in complaints]
@@ -131,6 +131,9 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
         "complaint_flow": [{"source": s, "aspect": a, "status": st, "count": n} for (s, a, st), n in flow.items()],
         "open_complaints": sum(1 for r in analyzed if r.status != "done" and is_complaint(r)),  # lời chê chưa xử lý xong
         "by_time": by_time(analyzed),
+        # khách chê nặng đang chờ quán gọi lại (số bị xóa khi xử lý xong), tính mọi thời điểm vì việc này không chờ được
+        "callbacks": db.scalar(select(func.count()).select_from(Review).where(
+            Review.store_id == store.id, Review.contact_phone.is_not(None), counted())),
     }
 
 

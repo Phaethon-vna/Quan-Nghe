@@ -163,6 +163,15 @@ function TodoCard({ anomalies, data }: { anomalies: Anomalies; data: Summary }) 
       action: "Xem đánh giá",
     });
   }
+  if (data.callbacks > 0)
+    items.push({
+      key: "callback",
+      kind: "Gọi lại",
+      pill: "bg-negative-soft text-[#831c1e]",
+      text: <><b className="font-medium">{data.callbacks} khách chờ quán gọi lại</b> sau khi chê</>,
+      href: "/reviews?callback=true",
+      action: "Gọi",
+    });
   if (data.open_complaints > 0)
     items.push({
       key: "open",

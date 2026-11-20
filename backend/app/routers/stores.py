@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import Review, ReviewAnalysis, ReviewAspect, Store, StoreMember, User, counted
 from ..ratelimit import SlidingWindow
-from ..schemas import MemberIn, MemberOut, ReportSettings, RoleIn, StoreIn, StoreOut
+from ..schemas import ContactSettings, MemberIn, MemberOut, ReportSettings, RoleIn, StoreIn, StoreOut
 from ..security import get_current_user, owner_store, staff_store
 from ..services import weekly_report
 from ..timeutil import vn_date, vn_day_start
@@ -93,6 +93,13 @@ def update_report_settings(body: ReportSettings, store: Store = Depends(owner_st
     if body.weekly_report and not body.report_email:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Nhập email nhận báo cáo trước khi bật")
     store.report_email, store.weekly_report = body.report_email, body.weekly_report
+    db.commit()
+    return store
+
+
+@router.put("/{store_id}/contact", response_model=StoreOut)
+def update_contact(body: ContactSettings, store: Store = Depends(owner_store), db: Session = Depends(get_db)):
+    store.zalo_phone = body.zalo_phone
     db.commit()
     return store
 

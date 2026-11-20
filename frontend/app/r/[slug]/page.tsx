@@ -2,27 +2,49 @@
 
 import { api, json } from "@/lib/api";
 import { Icon3D } from "@/components/icon3d";
+import { ASPECT_LABEL, SENTIMENT_PILL } from "@/lib/labels";
 import { shake } from "@/lib/motion";
-import { Star } from "lucide-react";
+import { Check, Copy, Star } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 const RATING_WORD = ["", "Rất tệ", "Chưa tốt", "Bình thường", "Tốt", "Rất tốt"];
 
+type QuickTag = { id: string; aspect: string; sentiment: "positive" | "negative"; label: string };
+type PublicStore = { name: string; zalo_phone: string | null; quick_tags: QuickTag[] };
+
+const formatPhone = (p: string) => p.replace(/^(\d{4})(\d{3})(\d+)$/, "$1 $2 $3");
+
 export default function PublicReviewPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [storeName, setStoreName] = useState<string | null>(null);
+  const [store, setStore] = useState<PublicStore | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0); // rê chuột: xem trước số sao trước khi bấm
+  const [tags, setTags] = useState<Record<string, string>>({}); // khía cạnh -> mã ô đang chọn
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    api<{ name: string }>(`/public/stores/${slug}`).then((s) => setStoreName(s.name), () => setNotFound(true));
+    api<PublicStore>(`/public/stores/${slug}`).then(setStore, () => setNotFound(true));
   }, [slug]);
+
+  const catalog = store?.quick_tags ?? [];
+  const chosen = Object.values(tags);
+  const complaints = catalog.filter((t) => chosen.includes(t.id) && t.sentiment === "negative").length;
+  // chê nặng: hỏi số để quán gọi lại, và trang cảm ơn chỉ cách nhắn Zalo cho quản lý
+  const serious = (rating > 0 && rating <= 2) || complaints >= 2;
+  const aspects = [...new Set(catalog.map((t) => t.aspect))];
+
+  const toggle = (t: QuickTag) => setTags((cur) => {
+    const next = { ...cur };
+    if (next[t.aspect] === t.id) delete next[t.aspect];
+    else next[t.aspect] = t.id;
+    return next;
+  });
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -31,9 +53,11 @@ export default function PublicReviewPage() {
     setError("");
     try {
       await api(`/public/stores/${slug}/reviews`, json("POST", {
-        content: f.get("content"),
+        content: f.get("content") ?? "",
         author: f.get("author") || null,
         rating: rating || null,
+        quick_tags: chosen,
+        contact_phone: serious ? f.get("phone") || null : null,
       }));
       setDone(true);
     } catch (err) {
@@ -43,23 +67,43 @@ export default function PublicReviewPage() {
     setSending(false);
   }
 
+  async function copyZalo() {
+    await navigator.clipboard.writeText(store!.zalo_phone!);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  }
+
   return (
     <main className="min-h-screen bg-ground">
       <div className="mx-auto max-w-md px-5 py-10 sm:py-16">
         {notFound ? (
           <p>Không tìm thấy cửa hàng. Bạn kiểm tra lại mã QR giúp quán nhé.</p>
-        ) : !storeName ? (
+        ) : !store ? (
           <p className="text-muted">Đang tải…</p>
         ) : done ? (
           <div>
             <Icon3D name="heart" size={112} className="pop mb-4" />
             <h1 style={{ animationDelay: "300ms" }} className="anim-rise text-[32px] leading-[1.15] font-bold tracking-[-0.02em] text-ink">Cảm ơn bạn đã góp ý</h1>
-            <p style={{ animationDelay: "380ms" }} className="anim-rise mt-2 text-muted">{storeName} đã nhận được góp ý của bạn và sẽ đọc từng ý một.</p>
+            <p style={{ animationDelay: "380ms" }} className="anim-rise mt-2 text-muted">{store.name} đã nhận được góp ý của bạn và sẽ đọc từng ý một.</p>
+            {serious && store.zalo_phone && (
+              <section aria-label="Nhắn Zalo cho quản lý" className="mt-8 rounded-lg border border-border bg-surface p-5">
+                <h2 className="text-[17px] font-semibold text-ink">Muốn được xử lý ngay?</h2>
+                <p className="mt-1 text-sm text-muted">Nhắn Zalo cho quản lý quán:</p>
+                <div className="mt-3 flex items-center gap-3">
+                  <span className="num text-[24px] font-semibold tracking-wide text-ink">{formatPhone(store.zalo_phone)}</span>
+                  <button type="button" onClick={copyZalo} className="btn h-11">
+                    {copied ? <><Check aria-hidden className="size-4" />Đã chép</> : <><Copy aria-hidden strokeWidth={1.75} className="size-4" />Sao chép số</>}
+                  </button>
+                </div>
+                <p className="mt-3 text-sm text-ink">Bạn mở Zalo, nhập số trên để nhắn góp ý cho quản lý ngay nhé.</p>
+                <a href={`https://zalo.me/${store.zalo_phone}`} target="_blank" rel="noreferrer" className="btn btn-primary mt-4 h-12 w-full text-[16px]">Mở Zalo</a>
+              </section>
+            )}
           </div>
         ) : (
           <form ref={form} onSubmit={submit}>
             <p className="text-[15px] text-muted">Góp ý cho</p>
-            <h1 className="mt-1 text-[32px] leading-[1.15] font-bold tracking-[-0.02em] text-ink sm:text-[40px]">{storeName}</h1>
+            <h1 className="mt-1 text-[32px] leading-[1.15] font-bold tracking-[-0.02em] text-ink sm:text-[40px]">{store.name}</h1>
 
             <fieldset className="mt-10">
               <legend className="label">Bạn thấy bữa ăn hôm nay thế nào?</legend>
@@ -76,12 +120,54 @@ export default function PublicReviewPage() {
               </div>
             </fieldset>
 
-            <div className="mt-6">
-              <label htmlFor="content" className="label">Điều bạn thích hoặc muốn quán sửa</label>
-              <textarea id="content" name="content" required minLength={2} maxLength={2000} rows={5}
+            {aspects.length > 0 && (
+              <fieldset className="mt-8">
+                <legend className="label">Chọn nhanh <span className="font-normal text-muted">(không bắt buộc)</span></legend>
+                <div className="space-y-2">
+                  {aspects.map((aspect) => (
+                    <div key={aspect} role="group" aria-label={ASPECT_LABEL[aspect] ?? aspect} className="grid grid-cols-[84px_minmax(0,1fr)] items-center gap-2">
+                      <span className="text-sm text-muted">{ASPECT_LABEL[aspect] ?? aspect}</span>
+                      <div className="flex flex-wrap gap-2">
+                        {catalog.filter((t) => t.aspect === aspect).map((t) => {
+                          const on = tags[aspect] === t.id;
+                          return (
+                            <button key={t.id} type="button" aria-pressed={on} onClick={() => toggle(t)}
+                              className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[14px] transition-colors duration-150 ${on
+                                ? `${SENTIMENT_PILL[t.sentiment]} ${t.sentiment === "negative" ? "border-[#b3362b]" : "border-[#2f70bb]"} font-medium`
+                                : "border-control bg-white text-ink hover:bg-active"}`}>
+                              {on && <Check aria-hidden strokeWidth={2.25} className="size-4" />}
+                              {t.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+
+            <div className="mt-8">
+              <label htmlFor="content" className="label">
+                Điều bạn thích hoặc muốn quán sửa {chosen.length > 0 && <span className="font-normal text-muted">(không bắt buộc)</span>}
+              </label>
+              <textarea id="content" name="content" required={chosen.length === 0} minLength={chosen.length ? undefined : 2} maxLength={2000} rows={4}
                 className="input h-auto py-2.5 text-[17px] leading-7" aria-describedby="content-hint" />
               <p id="content-hint" className="mt-1 text-xs text-muted">Món ăn, phục vụ, giá cả, không gian…</p>
             </div>
+
+            {serious && (
+              <div className="mt-6 rounded-lg border border-border bg-surface p-4">
+                <p className="text-[15px] font-medium text-ink">Bạn muốn quán liên hệ lại không? <span className="font-normal text-muted">(không bắt buộc)</span></p>
+                <label htmlFor="phone" className="label mt-3">Số điện thoại để quán gọi</label>
+                <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} pattern="[0-9 .+\-]{9,20}"
+                  placeholder="09xx xxx xxx" className="input text-base" aria-describedby="phone-hint" />
+                <p id="phone-hint" className="mt-1 text-xs text-muted">
+                  Quán chỉ dùng số này để liên hệ về góp ý này.{store.zalo_phone && " Hoặc sau khi gửi, bạn có thể nhắn Zalo trực tiếp cho quản lý."}
+                </p>
+              </div>
+            )}
+
             <div className="mt-5">
               <label htmlFor="author" className="label">Tên của bạn <span className="font-normal text-muted">(không bắt buộc)</span></label>
               <input id="author" name="author" maxLength={200} autoComplete="name" className="input text-base" />

@@ -1,6 +1,7 @@
 from sqlalchemy import select
 
 from ..db import SessionLocal
+from ..labels import QUICK_TAG_BY_ID
 from ..models import Review, ReviewAnalysis, ReviewAspect
 from . import spam
 from .nlp import analyze_batch, overall
@@ -22,13 +23,23 @@ def analyze_reviews(review_ids: list[int]) -> None:
     with SessionLocal() as db:
         for i in range(0, len(review_ids), BATCH_SIZE):
             reviews = db.scalars(select(Review).where(Review.id.in_(review_ids[i:i + BATCH_SIZE]))).all()
-            for review, result in zip(reviews, analyze_batch([r.content for r in reviews], [r.rating for r in reviews])):
+            for review, result in zip(reviews, analyze_batch([r.text for r in reviews], [r.rating for r in reviews])):
                 review.analysis = ReviewAnalysis(sentiment=result["sentiment"], confidence=result["confidence"])
                 review.aspects = [ReviewAspect(aspect=a, sentiment=s) for a, s in result["aspects"].items()]
+                if review.quick_tags:
+                    apply_quick_tags(review)
                 if review.corrections:  # phân tích lại không được xóa công người đã sửa nhãn
                     apply_corrections(review)
             spam.flag_reviews(db, reviews)  # cần kết quả cảm xúc để so với số sao
             db.commit()
+
+
+def apply_quick_tags(review: Review) -> None:
+    """Khách tự bấm "phục vụ chậm" thì đó là nhãn chắc chắn: đè lên nhãn model ở khía cạnh đó. Không commit."""
+    labels = {a.aspect: a.sentiment for a in review.aspects}
+    labels.update({QUICK_TAG_BY_ID[t][1]: QUICK_TAG_BY_ID[t][2] for t in review.quick_tags or [] if t in QUICK_TAG_BY_ID})
+    review.aspects = [ReviewAspect(aspect=a, sentiment=s) for a, s in labels.items()]
+    review.analysis.sentiment = overall(labels, review.rating, review.text)
 
 
 def apply_corrections(review: Review) -> None:
@@ -42,4 +53,4 @@ def apply_corrections(review: Review) -> None:
     fixed = {c.aspect for c in review.corrections}
     review.aspects = [ReviewAspect(aspect=a, sentiment=s, corrected=a in fixed) for a, s in labels.items()]
     if review.analysis:
-        review.analysis.sentiment = overall(labels, review.rating, review.content)
+        review.analysis.sentiment = overall(labels, review.rating, review.text)

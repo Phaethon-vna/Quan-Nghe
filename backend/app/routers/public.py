@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..labels import QUICK_TAGS
 from ..models import Review, Store
 from ..ratelimit import SlidingWindow
 from ..schemas import DemoIn, PublicStore, ReviewIn
@@ -40,9 +41,11 @@ def _store_by_slug(slug: str, db: Session) -> Store:
     return store
 
 
-@router.get("/{slug}", response_model=PublicStore)
+@router.get("/{slug}")
 def get_public_store(slug: str, db: Session = Depends(get_db)):
-    return _store_by_slug(slug, db)
+    # danh mục "Chọn nhanh" đi kèm để form không phải chép lại danh sách
+    return {**PublicStore.model_validate(_store_by_slug(slug, db)).model_dump(),
+            "quick_tags": [{"id": i, "aspect": a, "sentiment": s, "label": label} for i, a, s, label, _ in QUICK_TAGS]}
 
 
 @router.post("/{slug}/reviews", status_code=201)

@@ -52,7 +52,7 @@ def collect_negative(db: Session, store: Store, now: datetime, days: int | None 
                      ) -> tuple[dict[str, list[str]], dict[str, int], int]:
     """Review tiêu cực trong `days` ngày theo lịch VN, tính cả hôm nay (giống Tổng quan); None là toàn bộ lịch sử.
     Trả về (câu mới nhất theo khía cạnh, tổng số theo khía cạnh, số review)."""
-    q = (select(Review.id, Review.content, ReviewAspect.aspect)
+    q = (select(Review, ReviewAspect.aspect)
          .join(ReviewAspect, ReviewAspect.review_id == Review.id)
          .where(Review.store_id == store.id, ReviewAspect.sentiment == "negative", counted())
          .order_by(Review.created_at.desc(), Review.id.desc()))
@@ -61,11 +61,11 @@ def collect_negative(db: Session, store: Store, now: datetime, days: int | None 
     rows = db.execute(q).all()
     samples: dict[str, list[str]] = {}
     counts: dict[str, int] = {}
-    for _, content, aspect in rows:
+    for review, aspect in rows:
         counts[aspect] = counts.get(aspect, 0) + 1
         if len(samples.setdefault(aspect, [])) < PER_ASPECT:
-            samples[aspect].append(content[:MAX_CHARS])
-    return samples, counts, len({r.id for r in rows})
+            samples[aspect].append(review.text[:MAX_CHARS])  # có cả các ô "Chọn nhanh"
+    return samples, counts, len({review.id for review, _ in rows})
 
 
 def generate(db: Session, store: Store, days: int | None = WINDOW_DAYS) -> StoreInsight:

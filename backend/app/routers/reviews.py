@@ -37,6 +37,7 @@ def filtered_reviews(
     search: str | None = Query(None, alias="q", max_length=100),
     complaint: bool | None = None,
     status: str | None = Query(None, pattern=r"^(todo|doing|done|open)$"),
+    callback: bool | None = None,
 ):
     """Bộ lọc dùng chung cho danh sách và file Excel, để file xuất ra khớp đúng những gì đang xem."""
     q = select(Review).where(Review.store_id == store.id)
@@ -72,13 +73,24 @@ def filtered_reviews(
         q = q.where(Review.status == status)
     if replied is not None:
         q = q.where(Review.reply_text.is_not(None) if replied else Review.reply_text.is_(None))
+    if callback:  # khách để lại số chờ gọi lại
+        q = q.where(Review.contact_phone.is_not(None))
     return q.order_by(Review.created_at.desc(), Review.id.desc())
 
 
+def _out(store: Store, review: Review) -> ReviewOut:
+    """Số điện thoại khách chỉ chủ quán và quản lý xem được; nhân viên chỉ biết là có."""
+    out = ReviewOut.model_validate(review)
+    out.has_contact = review.contact_phone is not None
+    if store.role == "staff":
+        out.contact_phone = None
+    return out
+
+
 @router.get("", response_model=list[ReviewOut])
-def list_reviews(q=Depends(filtered_reviews), db: Session = Depends(get_db),
+def list_reviews(q=Depends(filtered_reviews), store: Store = Depends(staff_store), db: Session = Depends(get_db),
                  limit: int = Query(50, le=200), offset: int = 0):
-    return db.scalars(q.limit(limit).offset(offset)).all()
+    return [_out(store, r) for r in db.scalars(q.limit(limit).offset(offset))]
 
 
 @router.get("/export.xlsx")
@@ -93,6 +105,7 @@ def export_reviews(q=Depends(filtered_reviews), store: Store = Depends(manager_s
             "Khách": _excel_safe(r.author or ""),
             "Số sao": r.rating,
             "Nội dung": _excel_safe(r.content),
+            "Chọn nhanh": _excel_safe(", ".join(r.quick_tag_labels)),  # không xuất số điện thoại khách
             "Cảm xúc": SENTIMENT_VI[r.analysis.sentiment] if r.analysis else "Chưa phân tích",
             **{label: aspects.get(key, "") for key, label in ASPECT_VI.items()},
             "Nghi spam": ", ".join(SPAM_VI.get(x, x) for x in r.spam_reasons or []),
@@ -100,7 +113,7 @@ def export_reviews(q=Depends(filtered_reviews), store: Store = Depends(manager_s
             "Xử lý": STATUS_VI.get(r.status, ""),
             "Ghi chú xử lý": _excel_safe(r.status_note or ""),
         })
-    columns = ["Ngày", "Nguồn", "Khách", "Số sao", "Nội dung", "Cảm xúc", *ASPECT_VI.values(), "Nghi spam", "Ẩn khỏi thống kê",
+    columns = ["Ngày", "Nguồn", "Khách", "Số sao", "Nội dung", "Chọn nhanh", "Cảm xúc", *ASPECT_VI.values(), "Nghi spam", "Ẩn khỏi thống kê",
                "Xử lý", "Ghi chú xử lý"]
     buf = io.BytesIO()
     pd.DataFrame(rows, columns=columns).to_excel(buf, index=False, sheet_name="Đánh giá")
@@ -119,7 +132,7 @@ def create_review(body: ReviewIn, tasks: BackgroundTasks, store: Store = Depends
     db.add(review)
     db.commit()
     tasks.add_task(analyze_reviews, [review.id])
-    return review
+    return _out(store, review)
 
 
 @router.post("/import", status_code=201)
@@ -206,7 +219,7 @@ def save_reply(review_id: int, body: ReplyIn, store: Store = Depends(staff_store
     text = body.reply_text.strip()
     review.reply_text, review.replied_at = (text, utcnow()) if text else (None, None)
     db.commit()
-    return review
+    return _out(store, review)
 
 
 @router.put("/{review_id}/status", response_model=ReviewOut)
@@ -215,8 +228,10 @@ def set_status(review_id: int, body: StatusIn, store: Store = Depends(staff_stor
     review = _owned_review(review_id, store, db)
     note = (body.note or "").strip()
     review.status, review.status_note, review.status_at = body.status, note or None, utcnow()
+    if body.status == "done":
+        review.contact_phone = None  # đã xử lý xong thì không giữ số của khách nữa
     db.commit()
-    return review
+    return _out(store, review)
 
 
 @router.put("/{review_id}/aspects/{aspect}", response_model=ReviewOut)
@@ -246,7 +261,7 @@ def fix_aspect(review_id: int, aspect: str, body: AspectFix, store: Store = Depe
     spam.flag_reviews(db, [review])  # cảm xúc đổi thì luật "số sao ngược nội dung" phải xét lại
     db.commit()
     db.refresh(review)
-    return review
+    return _out(store, review)
 
 
 @router.put("/{review_id}/hidden", response_model=ReviewOut)
@@ -257,7 +272,7 @@ def set_hidden(review_id: int, body: HiddenIn, store: Store = Depends(manager_st
         raise HTTPException(400, "Chỉ ẩn được đánh giá bị nghi spam")
     review.hidden = body.hidden
     db.commit()
-    return review
+    return _out(store, review)
 
 
 def _excel_safe(text: str) -> str:

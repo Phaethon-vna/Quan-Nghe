@@ -4,6 +4,7 @@ from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, String, Text,
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
+from .labels import QUICK_TAG_BY_ID
 
 
 def utcnow():
@@ -27,6 +28,8 @@ class Store(Base):
     report_email: Mapped[str | None] = mapped_column(String(255))
     weekly_report: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     last_report_week: Mapped[str | None] = mapped_column(String(10))  # "2026-W42": tuần đã gửi, chống gửi trùng
+    # số Zalo hiện trên trang cảm ơn khi khách chê nặng; công khai với ai mở form góp ý
+    zalo_phone: Mapped[str | None] = mapped_column(String(20))
 
     reviews: Mapped[list["Review"]] = relationship(cascade="all, delete-orphan")
     insight: Mapped["StoreInsight | None"] = relationship(cascade="all, delete-orphan")
@@ -66,10 +69,27 @@ class Review(Base):
     status: Mapped[str | None] = mapped_column(String(10))
     status_note: Mapped[str | None] = mapped_column(String(500))
     status_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # góp ý qua QR: các ô "Chọn nhanh" khách bấm (mã trong labels.QUICK_TAGS); content chỉ là chữ khách tự gõ, có thể rỗng
+    quick_tags: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
+    # khách chê nặng để lại số chờ quán gọi; xóa khi lời chê được đánh dấu đã xử lý, chỉ chủ quán và quản lý xem được
+    contact_phone: Mapped[str | None] = mapped_column(String(20))
 
     analysis: Mapped["ReviewAnalysis | None"] = relationship(cascade="all, delete-orphan", lazy="selectin")
     aspects: Mapped[list["ReviewAspect"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
     corrections: Mapped[list["AspectCorrection"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+    @property
+    def quick_tag_labels(self) -> list[str]:
+        return [QUICK_TAG_BY_ID[t][4] for t in self.quick_tags or [] if t in QUICK_TAG_BY_ID]
+
+    @property
+    def text(self) -> str:
+        """Chữ khách gõ cộng các ô chọn nhanh, cho phân tích, AI, báo cáo: góp ý chỉ bấm ô không bị bỏ sót."""
+        parts = [self.content.strip().rstrip(".")] if self.content.strip() else []
+        if labels := self.quick_tag_labels:
+            parts.append(", ".join(labels))
+        text = ". ".join(parts)
+        return text[:1].upper() + text[1:]
 
 
 class ReviewAnalysis(Base):

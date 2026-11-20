@@ -28,7 +28,7 @@ def draft(store: Store, review: Review) -> str:
         "quan": store.name,
         "ten_khach": review.author,
         "so_sao": review.rating,
-        "noi_dung": review.content,
+        "noi_dung": review.text,
         "khia_canh": {ASPECT_VI.get(a.aspect, a.aspect): SENTIMENT_VI[a.sentiment] for a in review.aspects},
     }
     out = llm.generate_json(SYSTEM, f"Đánh giá của khách (JSON):\n{json.dumps(data, ensure_ascii=False)}",
