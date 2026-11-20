@@ -184,7 +184,7 @@ function ZaloSetting({ store }: { store: Store }) {
     try {
       await api(`/stores/${store.id}/contact`, json("PUT", { zalo_phone: phone.trim() || null }));
       await reload();
-      setStatus({ ok: true, text: phone.trim() ? "Đã lưu số Zalo." : "Đã bỏ số Zalo." });
+      setStatus({ ok: true, text: phone.trim() ? "Đã lưu số quản lý." : "Đã bỏ số quản lý." });
     } catch (err) {
       setStatus({ ok: false, text: (err as Error).message });
     }
@@ -192,14 +192,14 @@ function ZaloSetting({ store }: { store: Store }) {
 
   return (
     <form onSubmit={save} className="mt-6 border-t border-rule pt-5">
-      <label htmlFor={`zalo-${store.id}`} className="label">Số Zalo nhận phản ánh</label>
+      <label htmlFor={`zalo-${store.id}`} className="label">Số điện thoại quản lý (gọi và Zalo)</label>
       <div className="flex gap-2">
         <input id={`zalo-${store.id}`} type="tel" inputMode="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)}
           placeholder="09xx xxx xxx" className="input min-w-0 flex-1 md:h-9" aria-describedby={`zalo-hint-${store.id}`} />
         <button className="btn">Lưu</button>
       </div>
       <p id={`zalo-hint-${store.id}`} className="mt-2 text-sm text-muted">
-        Khi khách chê nặng, trang cảm ơn hiện số này để khách nhắn Zalo cho quản lý. Số này công khai với ai mở form góp ý, nên dùng số dành cho việc của quán.
+        Khi khách chê nặng, form góp ý hiện số này để khách gọi hoặc nhắn Zalo cho quản lý. Số này công khai với ai mở form góp ý, nên dùng số dành cho việc của quán.
       </p>
       {status && <p role={status.ok ? "status" : "alert"} className={`mt-1 text-sm ${status.ok ? "text-positive" : "text-negative"}`}>{status.text}</p>}
     </form>

@@ -4,7 +4,7 @@ import { api, json } from "@/lib/api";
 import { Icon3D } from "@/components/icon3d";
 import { ASPECT_LABEL, SENTIMENT_PILL } from "@/lib/labels";
 import { shake } from "@/lib/motion";
-import { Check, Copy, Star } from "lucide-react";
+import { Check, Copy, Phone, Star } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -57,7 +57,6 @@ export default function PublicReviewPage() {
         author: f.get("author") || null,
         rating: rating || null,
         quick_tags: chosen,
-        contact_phone: serious ? f.get("phone") || null : null,
       }));
       setDone(true);
     } catch (err) {
@@ -156,16 +155,16 @@ export default function PublicReviewPage() {
               <p id="content-hint" className="mt-1 text-xs text-muted">Món ăn, phục vụ, giá cả, không gian…</p>
             </div>
 
-            {serious && (
-              <div className="mt-6 rounded-lg border border-border bg-surface p-4">
-                <p className="text-[15px] font-medium text-ink">Bạn muốn quán liên hệ lại không? <span className="font-normal text-muted">(không bắt buộc)</span></p>
-                <label htmlFor="phone" className="label mt-3">Số điện thoại để quán gọi</label>
-                <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} pattern="[0-9 .+\-]{9,20}"
-                  placeholder="09xx xxx xxx" className="input text-base" aria-describedby="phone-hint" />
-                <p id="phone-hint" className="mt-1 text-xs text-muted">
-                  Quán chỉ dùng số này để liên hệ về góp ý này.{store.zalo_phone && " Hoặc sau khi gửi, bạn có thể nhắn Zalo trực tiếp cho quản lý."}
-                </p>
-              </div>
+            {serious && store.zalo_phone && (
+              <section aria-label="Liên hệ quản lý" className="mt-6 rounded-lg border border-border bg-surface p-4">
+                <p className="text-[15px] font-medium text-ink">Muốn quán xử lý ngay?</p>
+                <p className="mt-1 text-sm text-muted">Gọi hoặc nhắn Zalo cho quản lý quán:</p>
+                <p className="num mt-2 text-[22px] font-semibold tracking-wide text-ink">{formatPhone(store.zalo_phone)}</p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <a href={`tel:${store.zalo_phone}`} className="btn h-11"><Phone aria-hidden strokeWidth={1.75} className="size-4" />Gọi</a>
+                  <a href={`https://zalo.me/${store.zalo_phone}`} target="_blank" rel="noreferrer" className="btn h-11">Nhắn Zalo</a>
+                </div>
+              </section>
             )}
 
             <div className="mt-5">
