@@ -142,9 +142,13 @@ function QrPanel({ store, origin }: { store: Store; origin: string }) {
   }
 
   async function copy() {
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      document.getElementById(`link-${store.id}`)?.focus(); // trang http không dùng được clipboard: bôi đen link để chép tay
+    }
   }
 
   return (
