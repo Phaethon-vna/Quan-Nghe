@@ -19,6 +19,11 @@ def normalize_phone(value: str | None) -> str | None:
     return digits
 
 
+def strip_control(text: str) -> str:
+    """Bỏ ký tự điều khiển (giữ tab, xuống dòng): PostgreSQL không lưu được NUL, Excel không ghi được các ký tự còn lại."""
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", text)
+
+
 class UserCreate(BaseModel):
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=255)
     password: str = Field(min_length=8, max_length=128)
@@ -131,6 +136,11 @@ class ReviewIn(BaseModel):
     rating: int | None = Field(default=None, ge=1, le=5)
     author: str | None = Field(default=None, max_length=200)
     quick_tags: list[str] = Field(default_factory=list, max_length=6)
+
+    @field_validator("content", "author")
+    @classmethod
+    def _printable(cls, value: str | None) -> str | None:
+        return strip_control(value) if value else value
 
     @field_validator("quick_tags")
     @classmethod
