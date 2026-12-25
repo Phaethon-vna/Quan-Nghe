@@ -27,6 +27,7 @@ export default function PublicReviewPage() {
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   useEffect(() => {
     api<PublicStore>(`/public/stores/${slug}`).then(setStore, () => setNotFound(true));
@@ -67,9 +68,13 @@ export default function PublicReviewPage() {
   }
 
   async function copyZalo() {
-    await navigator.clipboard.writeText(store!.zalo_phone!);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    try {
+      await navigator.clipboard.writeText(store!.zalo_phone!);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopyFailed(true); // trang mở bằng http (demo qua mạng LAN) thì trình duyệt không cho dùng clipboard
+    }
   }
 
   return (
@@ -94,6 +99,7 @@ export default function PublicReviewPage() {
                     {copied ? <><Check aria-hidden className="size-4" />Đã chép</> : <><Copy aria-hidden strokeWidth={1.75} className="size-4" />Sao chép số</>}
                   </button>
                 </div>
+                {copyFailed && <p role="alert" className="mt-2 text-sm text-negative">Trình duyệt không cho sao chép, bạn nhấn giữ số ở trên để chép nhé.</p>}
                 <p className="mt-3 text-sm text-ink">Bạn mở Zalo, nhập số trên để nhắn góp ý cho quản lý ngay nhé.</p>
                 <a href={`https://zalo.me/${store.zalo_phone}`} target="_blank" rel="noreferrer" className="btn btn-primary mt-4 h-12 w-full text-[16px]">Mở Zalo</a>
               </section>
