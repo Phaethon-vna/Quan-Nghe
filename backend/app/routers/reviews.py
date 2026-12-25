@@ -127,10 +127,10 @@ def create_review(body: ReviewIn, tasks: BackgroundTasks, store: Store = Depends
 
 
 @router.post("/import", status_code=201)
-async def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depends(manager_store),
-                         db: Session = Depends(get_db)):
+def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depends(manager_store),
+                   db: Session = Depends(get_db)):
     """Nhận CSV/XLSX có cột bắt buộc `content`; cột tùy chọn: rating, author, source, created_at, external_id."""
-    raw = await file.read(MAX_IMPORT_BYTES + 1)
+    raw = file.file.read(MAX_IMPORT_BYTES + 1)
     if len(raw) > MAX_IMPORT_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "File tối đa 5MB")
     try:
