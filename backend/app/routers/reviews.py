@@ -11,7 +11,7 @@ from ..db import get_db
 from ..labels import ASPECT_VI, SENTIMENT_VI, SOURCE_VI, SPAM_VI, STATUS_VI
 from ..models import AspectCorrection, Review, ReviewAnalysis, ReviewAspect, Store, User, utcnow
 from ..ratelimit import SlidingWindow
-from ..schemas import AspectFix, HiddenIn, ReplyDraft, ReplyIn, ReviewIn, ReviewOut, StatusIn
+from ..schemas import AspectFix, HiddenIn, ReplyDraft, ReplyIn, ReviewIn, ReviewOut, StatusIn, strip_control
 from ..security import get_current_user, manager_store, staff_store
 from ..services import reply, spam
 from ..services.analysis import analyze_reviews, apply_corrections
@@ -154,7 +154,7 @@ def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int],
         Review.store_id == store.id, Review.external_id.is_not(None))).all())
     reviews, skipped = [], 0
     for row in rows:
-        content = str(_clean(row.get("content")) or "").strip()[:2000]  # ô trống pandas đọc thành NaN, str ra "nan"
+        content = strip_control(str(_clean(row.get("content")) or "")).strip()[:2000]  # ô trống pandas đọc thành NaN, str ra "nan"
         ext = _clean(row.get("external_id"))
         ext = str(ext) if ext is not None else None
         if len(content) < 2 or (ext and ext in existing):
@@ -169,7 +169,7 @@ def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int],
             store_id=store.id, content=content, external_id=ext,
             source=str(_clean(row.get("source")) or "csv")[:20],
             rating=int(rating) if not pd.isna(rating) and 1 <= rating <= 5 else None,
-            author=str(author)[:200] if author is not None else None,
+            author=strip_control(str(author))[:200] if author is not None else None,
             created_at=created or datetime.now(timezone.utc),
         ))
     db.add_all(reviews)
@@ -262,6 +262,7 @@ def set_hidden(review_id: int, body: HiddenIn, store: Store = Depends(manager_st
 
 
 def _excel_safe(text: str) -> str:
+    text = strip_control(text)  # dữ liệu cũ lưu trước khi có bước lọc lúc nhận
     # nội dung do khách gõ: chuỗi mở đầu bằng = + - @ sẽ thành công thức khi mở bằng Excel
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
