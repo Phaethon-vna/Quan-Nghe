@@ -175,11 +175,21 @@ def _negative_clauses(clauses: list[str]) -> set[str]:
     return {c for c in clauses if _clause_negative.get(c)}
 
 
+_tokenizer_lock = threading.Lock()
+
+
+def word_tokenize(text: str, **options):
+    """Tách từ tiếng Việt. underthesea gán model vào biến chung trước khi nạp xong: hai luồng cùng gọi lần đầu
+    (khởi động và request đầu tiên) thì một bên dùng model dở dang và lỗi, nên phải khóa."""
+    with _tokenizer_lock:
+        from underthesea import word_tokenize as tokenize  # nặng, chỉ nạp khi cần
+
+        return tokenize(text, **options)
+
+
 def complaint_phrases(texts: list[str], top: int = 8) -> list[dict]:
     """Điều khách chê, như "phục vụ chậm", "giá hơi cao", đếm theo số review (mỗi review tính một lần).
     Chỉ lấy trong vế câu thật sự là lời chê, và cụm phải có từ nói lên vấn đề. Tách từ tiếng Việt trước ("thuốc_lá" là một từ)."""
-    from underthesea import word_tokenize  # nặng, chỉ nạp khi cần
-
     by_text = [[c.strip() for c in _CLAUSE_SPLIT.split(normalize(t)) if c.strip()] for t in texts]
     unsure = _negative_clauses([c for clauses in by_text for c in clauses if _clause_score(c) == 0])
     counts: Counter = Counter()
@@ -266,8 +276,6 @@ def load_model():
 
 def warm_up() -> None:
     """Nạp sẵn bộ tách từ (~3 giây) lúc khởi động, để lần mở Tổng quan đầu tiên không phải chờ."""
-    from underthesea import word_tokenize
-
     word_tokenize("khởi động")
 
 
