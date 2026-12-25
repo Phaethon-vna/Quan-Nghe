@@ -6,6 +6,17 @@
 - `frontend/`: Next.js
 - `ml/`: train và đánh giá model ABSA (từ điển / TF-IDF / PhoBERT) trên VLSP 2018 nhà hàng
 
+## Đóng góp
+
+Đồ án chuyên ngành của nhóm 3 sinh viên Trường Đại học Công nghệ TP. HCM, thực hiện từ 10/2026 đến 12/2026.
+
+| Thành viên | Phụ trách |
+|---|---|
+| Trương Thanh Hoài An ([GitHub](https://github.com/Phaethon-vna)) | Chuẩn bị dữ liệu và huấn luyện PhoBERT; biểu đồ, dữ liệu mẫu, kiểm thử giao diện; hoàn thiện báo cáo, slide, video |
+| Võ Duy Kha ([GitHub](https://github.com/DiHa10)) | Phân tích yêu cầu; thiết kế cơ sở dữ liệu, kiến trúc; xây dựng backend; viết báo cáo |
+| Phạm Ngọc Vũ | Chuẩn bị dữ liệu và huấn luyện PhoBERT; form góp ý, biểu đồ 3D; viết báo cáo, slide, video |
+| Cả nhóm | Chọn công cụ, làm giao diện web, trang Tổng quan, đóng gói và kiểm thử |
+
 ## Chạy bằng Docker (một lệnh, nên dùng)
 Chỉ cần cài [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows: bật WSL2 khi được hỏi). Không cần Python, Node, PostgreSQL hay Ollama.
 
@@ -83,7 +94,7 @@ cd ml
 ```
 Kết quả: `ml/reports/results.md`, `ml/reports/confusion_phobert.png`.
 
-Tập test review ngắn (nhóm tự gán nhãn): xem `ml/short_test/HUONG_DAN.md`, kết quả ở `ml/reports/short_results.md`.
+Tập test review ngắn (nhãn do Claude gán theo quy tắc của nhóm, nhóm chưa soát độc lập): xem `ml/short_test/HUONG_DAN.md`, kết quả ở `ml/reports/short_results.md`.
 
 Đo và huấn luyện thêm bằng **review thật** (Google Maps, QR) trong DB, theo thứ tự:
 1. Tách review thật thành tập đo và tập huấn luyện (không trùng câu): `export_real.py --store <id quán>` → `ml/real_test/`, `ml/real_train/` (không đưa lên git, chia sẻ qua Drive).
