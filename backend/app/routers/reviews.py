@@ -4,11 +4,11 @@ from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, UploadFile, status
-from sqlalchemy import or_, select
+from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..labels import ASPECT_VI, SENTIMENT_VI, SOURCE_VI, SPAM_VI, STATUS_VI
+from ..labels import ASPECT_VI, QUICK_TAGS, SENTIMENT_VI, SOURCE_VI, SPAM_VI, STATUS_VI
 from ..models import AspectCorrection, Review, ReviewAnalysis, ReviewAspect, Store, User, utcnow
 from ..ratelimit import SlidingWindow
 from ..schemas import AspectFix, HiddenIn, ReplyDraft, ReplyIn, ReviewIn, ReviewOut, StatusIn
@@ -56,7 +56,10 @@ def filtered_reviews(
     if search and search.strip():
         # tìm chữ trong nội dung (cụm từ bị chê ở Tổng quan dẫn sang đây); %, _ người dùng gõ là chữ thường, không phải ký tự đại diện
         term = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        q = q.where(Review.content.ilike(f"%{term}%", escape="\\"))
+        # ô "Chọn nhanh" lưu bằng mã: Tổng quan đếm cụm từ gồm cả các ô này nên tìm cũng phải ra chúng
+        tags = [t[0] for t in QUICK_TAGS if search.strip().lower() in t[4]]
+        q = q.where(or_(Review.content.ilike(f"%{term}%", escape="\\"),
+                        *(cast(Review.quick_tags, String).contains(f'"{t}"', autoescape=True) for t in tags)))
     if complaint:  # review có lời chê: cả review tiêu cực hoặc có khía cạnh bị chê (như khối "Khách hay nhắc khi chê")
         q = q.where(or_(Review.id.in_(select(ReviewAnalysis.review_id).where(ReviewAnalysis.sentiment == "negative")),
                         Review.id.in_(select(ReviewAspect.review_id).where(ReviewAspect.sentiment == "negative"))))
