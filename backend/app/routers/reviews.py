@@ -80,7 +80,7 @@ def filtered_reviews(
 
 @router.get("", response_model=list[ReviewOut])
 def list_reviews(q=Depends(filtered_reviews), db: Session = Depends(get_db),
-                 limit: int = Query(50, le=200), offset: int = 0):
+                 limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
     return db.scalars(q.limit(limit).offset(offset)).all()
 
 
