@@ -161,6 +161,8 @@ cd backend
 Chạy trên PostgreSQL: tạo DB riêng `feedback_test` (bị xóa sạch mỗi test), rồi đặt
 `TEST_DATABASE_URL=postgresql+psycopg://feedback:feedback@localhost:5432/feedback_test`.
 
+Các hàm thống kê của biểu đồ (cần Node.js 22.18 trở lên): `cd frontend && npm test`.
+
 ## Chạy frontend
 ```bash
 cd frontend
