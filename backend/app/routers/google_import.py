@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from ..db import get_db
+from ..db import SessionLocal, get_db
 from ..models import ScrapeJob, Store, utcnow
 from ..ratelimit import SlidingWindow
 from ..security import manager_store
@@ -38,6 +38,14 @@ def _out(job: ScrapeJob) -> dict:
 
 def _fail(job: ScrapeJob, message: str) -> None:
     job.status, job.error, job.finished_at = "failed", message, utcnow()
+
+
+def release_interrupted() -> None:
+    """Gọi lúc khởi động: job còn "importing" là do backend tắt giữa chừng, cho bấm Nhập lại (dòng đã lưu bị bỏ qua theo external_id).
+    shortcut: coi như chỉ có một tiến trình backend; nhiều worker thì cần lưu giờ bắt đầu nhập và chỉ mở job quá hạn."""
+    with SessionLocal() as db:
+        db.execute(update(ScrapeJob).where(ScrapeJob.status == "importing").values(status="ready"))
+        db.commit()
 
 
 def _finish(job: ScrapeJob, items: list[dict]) -> None:
@@ -128,7 +136,13 @@ def confirm(job_id: int, tasks: BackgroundTasks, store: Store = Depends(manager_
         job.status = "ready"
         db.commit()
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e))
-    ids, job.skipped = import_rows(db, store, apify.to_rows(items))
+    try:
+        ids, job.skipped = import_rows(db, store, apify.to_rows(items))
+    except Exception:  # không để job kẹt ở "importing": giao diện khóa cả nút Nhập lẫn Bỏ qua
+        db.rollback()
+        job.status = "ready"
+        db.commit()
+        raise
     job.status, job.imported = "imported", len(ids)
     db.commit()
     tasks.add_task(analyze_reviews, ids)
