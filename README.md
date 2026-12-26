@@ -1,10 +1,47 @@
-# Hệ thống tự động đánh giá và phân tích phản hồi khách hàng
+# Quán Nghe
 
-**Quán Nghe**: web giúp chủ quán ăn gom góp ý của khách, tự phân tích khen/chê theo từng khía cạnh và gợi ý điều cần cải thiện.
+[![Test](https://github.com/Phaethon-vna/Quan-Nghe/actions/workflows/test.yml/badge.svg)](https://github.com/Phaethon-vna/Quan-Nghe/actions/workflows/test.yml)
 
-- `backend/`: FastAPI + SQLAlchemy, phân tích cảm xúc và ABSA (`app/services/nlp.py`)
-- `frontend/`: Next.js
-- `ml/`: train và đánh giá model ABSA (từ điển / TF-IDF / PhoBERT) trên VLSP 2018 nhà hàng
+**Hệ thống tự động đánh giá và phân tích phản hồi khách hàng.** Web giúp chủ quán ăn gom góp ý của khách, tự phân tích khen/chê theo từng khía cạnh và gợi ý điều cần cải thiện.
+
+*Helps Vietnamese restaurants listen to their customers: it collects feedback from QR forms and Google reviews, finds praise and complaints by aspect with PhoBERT, and suggests what to improve.*
+
+![Trang Tổng quan với dữ liệu mẫu: số liệu 30 ngày, biểu đồ 3D tỉ lệ chê theo khía cạnh và tuần](docs/anh/tong-quan.webp)
+
+## Tính năng
+
+- **Gom góp ý** từ form QR tại quán, file CSV/Excel, link Google Maps hoặc nhập tay.
+- **Đọc khen/chê theo 6 khía cạnh:** món ăn, đồ uống, phục vụ, giá cả, không gian, vị trí.
+- **Chỉ ra chỗ cần sửa:** cảnh báo khi lời chê tăng bất thường, so sánh chi nhánh, đo hiệu quả trước và sau mỗi lần quán thay đổi.
+- **Theo dõi xử lý từng lời chê**, gợi ý câu trả lời và việc nên làm bằng AI chạy trên máy (Qwen2.5 qua Ollama).
+- **Lọc góp ý nghi spam**, gửi báo cáo tuần qua email.
+
+| Lời chê từ đâu tới, đã xử lý chưa | So sánh các chi nhánh | Form góp ý cho khách |
+|---|---|---|
+| <img src="docs/anh/loi-che-di-ve-dau.webp" width="360" alt="Biểu đồ dòng chảy lời chê từ nguồn, qua khía cạnh, tới tình trạng xử lý"> | <img src="docs/anh/so-sanh.webp" width="360" alt="Trang so sánh tỉ lệ đánh giá tiêu cực giữa ba chi nhánh"> | <img src="docs/anh/form-gop-y.webp" width="150" alt="Form góp ý trên điện thoại: chấm sao, chọn nhanh theo khía cạnh, ghi góp ý"> |
+
+Ảnh chụp với dữ liệu mẫu của `seed.py`, phân tích bằng bộ từ điển.
+
+## Kết quả model
+
+Đo trên 500 review nhà hàng của tập test VLSP 2018:
+
+| Chỉ số | Từ điển | TF-IDF + Logistic Regression | PhoBERT |
+|---|---:|---:|---:|
+| F1-macro trung bình 6 khía cạnh | 0,453 | 0,511 | **0,626** |
+| F1 phát hiện khía cạnh | 0,825 | 0,860 | **0,906** |
+| Độ chính xác cảm xúc | 0,663 | 0,781 | **0,853** |
+
+Bảng đầy đủ: [ml/reports/results.md](ml/reports/results.md).
+
+## Công nghệ
+
+| Phần | Dùng gì |
+|---|---|
+| `backend/` | Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL (hoặc SQLite) |
+| `frontend/` | Next.js, TypeScript, ECharts |
+| `ml/` | PyTorch, PhoBERT, scikit-learn |
+| Chạy và kiểm thử | Docker Compose, pytest, GitHub Actions |
 
 ## Đóng góp
 
@@ -16,6 +53,14 @@
 | Võ Duy Kha ([GitHub](https://github.com/DiHa10)) | Phân tích yêu cầu; thiết kế cơ sở dữ liệu, kiến trúc; xây dựng backend; viết báo cáo |
 | Phạm Ngọc Vũ | Chuẩn bị dữ liệu và huấn luyện PhoBERT; form góp ý, biểu đồ 3D; viết báo cáo, slide, video |
 | Cả nhóm | Chọn công cụ, làm giao diện web, trang Tổng quan, đóng gói và kiểm thử |
+
+Một số lỗi Hoài An tìm ra và sửa trong [repo của nhóm](https://github.com/DiHa10/DA_CN):
+
+- [Hai chủ quán xóa nhau cùng lúc](https://github.com/DiHa10/DA_CN/pull/3) làm quán mất hết chủ.
+- [Khách dùng chung Wi-Fi](https://github.com/DiHa10/DA_CN/pull/1) bị chặn hoặc bị gắn nghi spam.
+- [Bảy lỗi nhập và xuất file](https://github.com/DiHa10/DA_CN/pull/4).
+- [Trang Tổng quan mở nhanh hơn](https://github.com/DiHa10/DA_CN/pull/2) nhờ đếm mốc cải thiện trong SQL.
+- [Test tự chạy cho mỗi pull request](https://github.com/DiHa10/DA_CN/pull/10).
 
 ## Chạy bằng Docker (một lệnh, nên dùng)
 Chỉ cần cài [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows: bật WSL2 khi được hỏi). Không cần Python, Node, PostgreSQL hay Ollama.
